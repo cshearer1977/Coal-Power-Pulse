@@ -1,0 +1,44 @@
+# Methodology
+
+## Source
+
+[Ember, Monthly Electricity Data](https://ember-energy.org/data/monthly-electricity-data/) (CC BY 4.0), read from Ember's [global monthly CSV](https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_monthly_global.csv). Ember revises past months, so each refresh replaces the full history.
+
+The CSV replaced the Ember API as the source in December 2026. The two held the same values, but the API rounds to 0.01 TWh and the CSV to 0.001 TWh. That matters for small series: rounding moved more than 4,600 monthly year-on-year changes by over 5 percentage points.
+
+## Definitions
+
+- **Latest month**: the last month for which Ember has total generation for that area. It differs by country.
+- **Year to date**: January through the latest month, against the same months of the previous year.
+- **Last 12 months**: the 12 months ending in the latest month, against the 12 before.
+- **Share**: the fuel's generation divided by total generation over the period. Changes are in percentage points.
+- **Groups**: *Wind and solar*; *Fossil* (coal, gas, other fossil); *Clean* (nuclear, hydro, wind, solar, bioenergy, other renewables). These follow Ember's groupings.
+- **Emissions**: lifecycle emissions in CO₂ equivalent over 100 years, including upstream methane, supply chains and manufacturing. They are not stack CO₂.
+
+## Rules
+
+1. **Same months only.** If either period has a missing month, no change is shown.
+2. **Zero and missing are different.** Ember's nine fuels sum to its published total in every month, so a fuel omitted from a reported month is read as zero. This is how phase-outs appear, such as Ireland's last coal in June 2025. Two exceptions:
+   - A month is treated as missing when the omitted fuels supplied more than a quarter of the last complete month. In the December 2026 release this applies only to Kyrgyzstan, April to June 2026, which lists solar alone.
+   - A fuel Ember never shows for a country, such as solar in Ukraine, is described as not shown rather than as zero.
+3. **Countries are compared over one common period.** The default is January through the most recent month for which reporting countries made up at least 80% of world generation. Countries without every month are named below the table and left out of the ranking.
+4. **World is Ember's own figure**, not a sum of the countries shown. The 88 countries account for about 95% of world coal generation.
+5. **Rankings use absolute change.** Percentages are not averaged across countries, and are blank when the base is below 0.05 TWh (or Mt).
+6. **2019 is a baseline.** It is used for 2020 changes and is not displayed.
+
+## Limits
+
+- World and regional totals include Ember's estimates for countries that have not reported. Recent months are the least certain.
+- Monthly data can be narrower in scope than annual data. Captive industrial power is often missing, distributed solar and bioenergy are often under-reported, and India's monthly coal data covers grid power only.
+- For EU countries, monthly generation is net of plants' own use. Annual figures are gross.
+- Months are not adjusted for length. February 2020 and 2024 had 29 days, which adds about 3.6%.
+
+## Checks on every refresh
+
+The refresh stops, and the site keeps its last good data, if:
+
+- a column is missing or a value is not a number;
+- there are duplicate rows, negative generation or future dates;
+- fewer than 80 areas are present, or World is missing;
+- the nine fuels do not sum to total generation within 0.02 TWh in any area and month;
+- more than 0.1% of year-on-year changes differ from Ember's own published changes by over 0.5 points.

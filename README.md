@@ -1,55 +1,49 @@
 # Power Pulse
 
-This project is a dashboard for power generation and power sector emissions from Ember's Monthly Electricity Data API.
+A dashboard for viewing Ember's monthly electricity data and comparing each month with the same month in previous years, for 88 countries and economies and 11 regions.
 
-It displays every country and region returned by Ember's monthly electricity generation dataset for `2020-01` through the latest available month, across:
+Live site: https://cshearer1977.github.io/Coal-Power-Pulse/
 
-- Coal
-- Gas
-- Solar
-- Solar + Wind
-- Wind
-- Hydro
-- Nuclear
-- Total generation
+## What it shows
 
-Live dashboard:
+1. **The selected country and fuel.** Latest month, year to date and last 12 months, each against the same period a year earlier, with every year since 2020 on one chart.
+2. **Year-on-year change** for every month.
+3. **Annual totals**, split so that part-years are compared only with the same months of other years.
+4. **The fuel mix.** What rose and fell, for all nine Ember fuels.
+5. **All countries.** The largest rises and falls over a common set of months, and a sortable table.
 
-- `https://cshearer1977.github.io/Coal-Power-Pulse/`
+Each view is available as generation (TWh), share of generation (%) or lifecycle emissions (MtCO₂e). The address bar records the selection, so a view can be shared as a link.
 
-## Core files
+## Run it
 
-- `index.html`: dashboard shell
-- `app.css`: dashboard styling
-- `app.js`: renders monthly Ember coverage, latest month, and the year-over-year chart for both metrics
-- `connectors/ember-monthly.mjs`: Ember monthly API query and normalization logic for generation and emissions
-- `scripts/fetch-ember-monthly.mjs`: refreshes both Ember monthly dataset files
-- `data/ember-monthly-series.json`: monthly Ember power generation history used by the dashboard
-- `data/ember-monthly-emissions-series.json`: monthly Ember power sector emissions history used by the dashboard
-- `data/sources.json`: normalized schema for the Ember dashboard setup
-
-## Refresh the data
-
-The dashboard fetches Ember monthly generation and power sector emissions data from `2019-01` through the latest available month for the supported fuel types, using 2019 only as a hidden baseline so year-over-year changes for 2020 can be calculated while the visible dashboard still starts at `2020-01`.
+Requires Node 20 or later. There is nothing to install.
 
 ```bash
-cd /Users/christines/Desktop/Workspace/Coal-Power-Pulse
-node ./scripts/fetch-ember-monthly.mjs
+npm start          # serve at http://localhost:8000
+npm run refresh    # download the latest Ember release
+npm test           # test the calculations
 ```
 
-## Preview locally
+No API key is needed.
 
-Because the page loads local JSON with `fetch`, serve the folder over HTTP:
+## Files
 
-```bash
-cd /Users/christines/Desktop/Workspace/Coal-Power-Pulse
-python3 -m http.server 8000
-```
+| Path | Purpose |
+| --- | --- |
+| `index.html`, `styles.css` | Page structure and styling |
+| `src/metrics.js` | Every calculation on the page |
+| `src/app.js` | Wording, controls and tables |
+| `src/charts.js` | Chart drawing |
+| `src/theme.js` | GEM colors |
+| `scripts/ember.mjs` | Reads and checks Ember's release |
+| `scripts/refresh-data.mjs` | Downloads the release and updates the data file |
+| `data/ember-monthly.json` | The data the page loads |
+| `docs/methodology.md` | How figures are calculated, and their limits |
 
-Then open:
+## Updates
 
-- `http://localhost:8000`
+A GitHub Action checks Ember daily at 13:00 UTC. If the numbers changed and pass every check, it commits the new file and redeploys the site. If a check fails, the site keeps its last good data and the action reports the reason.
 
-If the in-app browser caches an older version after edits, add a version query like:
+## Style
 
-- `http://localhost:8000/?v=19`
+Follows the [GEM data visualization style guide](https://globalenergymonitor.org/data-visualization-style-guide) and the [GEM Color Guide](https://observablehq.com/d/76aaf1373f5dfdab).

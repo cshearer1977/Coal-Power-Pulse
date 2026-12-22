@@ -2,146 +2,95 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Power Pulse</title>
+    <meta name="description" content="Monthly electricity generation by country and fuel, compared with the same months in previous years." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="./app.css?v=20260419g" />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <div class="page-shell">
-      <header class="hero">
-        <h1>Power Pulse</h1>
-        <p class="hero-copy">
-          Monthly power generation and power sector emissions from Ember's
-          Monthly Electricity Data API since January 2020. Checks for updates
-          daily.
-        </p>
-      </header>
+    <header class="site-header">
+      <h1>Power Pulse</h1>
+      <p>Monthly electricity generation by country and fuel, compared with the same months in previous years.</p>
+      <p id="data-status" class="small"></p>
+    </header>
 
-      <main class="grid">
-        <section class="panel panel-wide">
-          <div class="panel-heading">
-            <h2>Monthly Time Series</h2>
-          </div>
-          <div class="series-toolbar">
-            <div class="series-controls">
-              <label class="series-control" for="series-metric">
-                <span>Metric</span>
-                <select id="series-metric"></select>
-              </label>
-              <label class="series-control" for="series-display">
-                <span>Display</span>
-                <select id="series-display"></select>
-              </label>
-              <label class="series-control" for="series-market">
-                <span>Country/Region</span>
-                <select id="series-market"></select>
-              </label>
-              <div class="series-control">
-                <span>Fuel Type</span>
-                <div class="fuel-filter">
-                  <button
-                    id="series-fuel-button"
-                    class="fuel-filter-button"
-                    type="button"
-                    aria-haspopup="true"
-                    aria-expanded="false"
-                  ></button>
-                  <div id="series-fuel-menu" class="fuel-filter-menu" hidden></div>
-                </div>
-              </div>
-              <label class="series-control" for="series-cadence">
-                <span>Time Series</span>
-                <select id="series-cadence"></select>
-              </label>
-            </div>
-            <div class="series-toolbar-meta">
-              <div id="series-legend" class="series-legend" hidden></div>
-              <div id="series-summary" class="meta-chip" hidden></div>
-            </div>
-          </div>
-          <div class="chart-card">
-            <svg id="series-chart" viewBox="0 0 960 320" class="series-chart" role="img" aria-label="Monthly Ember time series"></svg>
-            <div id="series-tooltip" class="series-tooltip" hidden></div>
-          </div>
-        </section>
+    <form id="controls" class="controls" aria-label="Choose what to show">
+      <label>Country or region <select id="area"></select></label>
+      <label>Fuel <select id="fuel"></select></label>
+      <label>Measure <select id="measure"></select></label>
+    </form>
 
-        <section class="panel panel-wide">
-          <div class="panel-heading">
-            <h2>YTD 2026 Stats</h2>
-            <p>Year-to-date 2026 generation changes by fuel, based on markets with 2026 data and like-for-like comparisons against the same covered months in 2025.</p>
-          </div>
-          <div class="weekly-meta">
-            <div id="ytd-generated-at" class="meta-chip">Loading YTD 2026 stats</div>
-          </div>
-          <div class="ytd-toolbar">
-            <label class="series-control" for="ytd-fuel">
-              <span>Fuel Type</span>
-              <select id="ytd-fuel"></select>
-            </label>
-          </div>
-          <div class="ytd-dashboard">
-            <div id="ytd-country-total" class="meta-chip"></div>
-            <div class="ytd-row">
-              <div class="ytd-label">Increasing use</div>
-              <div id="ytd-increasing" class="ytd-list"></div>
-            </div>
-            <div class="ytd-row">
-              <div class="ytd-label">Decreasing use</div>
-              <div id="ytd-decreasing" class="ytd-list"></div>
-            </div>
-            <div class="ytd-row">
-              <div class="ytd-label">Staying the same</div>
-              <div id="ytd-same" class="ytd-list"></div>
-            </div>
-            <div id="ytd-tooltip" class="series-tooltip" hidden></div>
-          </div>
-          <div id="ytd-stats-grid" class="coverage-grid"></div>
-        </section>
+    <main id="main" hidden>
+      <p id="stale" class="notice" hidden></p>
+      <p id="absent" class="notice" hidden></p>
 
-        <section class="panel panel-wide">
-          <div class="panel-heading">
-            <h2>Latest Ember Month</h2>
-            <p>The latest available monthly Ember record for each country and region in the selected metric and fuel series.</p>
-          </div>
-          <div class="weekly-meta">
-            <div id="snapshot-generated-at" class="meta-chip">Monthly export not loaded</div>
-            <div id="snapshot-selection" class="meta-chip">Based on the options selected in Monthly Time Series.</div>
-            <div class="meta-chip">Sources: <code>data/ember-monthly-series.json</code> and <code>data/ember-monthly-emissions-series.json</code></div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Country/Region</th>
-                  <th id="snapshot-fuel-header">Fuel Type</th>
-                  <th>Month</th>
-                  <th>Value</th>
-                  <th>Share</th>
-                  <th class="stacked-header"><span>YoY Change</span><span>(Month)</span></th>
-                  <th class="stacked-header"><span>YoY Change</span><span>(2026 YTD)</span></th>
-                  <th class="stacked-header"><span>YoY Change</span><span>(2025)</span></th>
-                </tr>
-              </thead>
-              <tbody id="snapshot-body"></tbody>
-            </table>
-          </div>
-        </section>
+      <figure>
+        <h2 id="years-title"></h2>
+        <p id="years-subtitle" class="subtitle"></p>
+        <dl id="stats" class="stats"></dl>
+        <div id="years-legend" class="legend" role="group" aria-label="Years to highlight"></div>
+        <div id="years-chart" class="chart"></div>
+        <figcaption><p id="years-note"></p></figcaption>
+        <details>
+          <summary>Show the monthly figures</summary>
+          <div id="years-table" class="table-wrap"></div>
+        </details>
+      </figure>
 
-        <section class="panel panel-wide">
-          <div class="panel-heading">
-            <h2>Normalized Schema</h2>
-          </div>
-          <pre id="schema-preview" class="code-block"></pre>
-        </section>
-      </main>
-    </div>
+      <figure>
+        <h2 id="change-title"></h2>
+        <p id="change-subtitle" class="subtitle"></p>
+        <div id="change-chart" class="chart"></div>
+        <figcaption><p id="change-note"></p></figcaption>
+      </figure>
 
-    <script type="module" src="./app.js?v=20260420a"></script>
+      <figure>
+        <h2 id="annual-title"></h2>
+        <p id="annual-subtitle" class="subtitle"></p>
+        <div id="annual-legend" class="legend"></div>
+        <div id="annual-chart" class="chart"></div>
+        <figcaption><p id="annual-note"></p></figcaption>
+      </figure>
+
+      <figure>
+        <h2 id="mix-title"></h2>
+        <p id="mix-subtitle" class="subtitle"></p>
+        <div id="mix-table" class="table-wrap"></div>
+        <p id="multiples-subtitle" class="subtitle spaced"></p>
+        <div id="multiples" class="multiples"></div>
+        <figcaption><p id="mix-note"></p></figcaption>
+      </figure>
+
+      <figure>
+        <h2 id="areas-title"></h2>
+        <p id="areas-subtitle" class="subtitle"></p>
+        <div class="controls inline">
+          <label>Compare January through <select id="through"></select></label>
+          <label>Show <select id="scope"><option value="countries">Countries</option><option value="regions">Regions</option></select></label>
+        </div>
+        <div id="areas-chart" class="chart"></div>
+        <div id="areas-table" class="table-wrap tall"></div>
+        <figcaption><p id="areas-note"></p></figcaption>
+      </figure>
+
+      <section class="method">
+        <h2>How to read the data</h2>
+        <ul>
+          <li><strong>Comparisons are like for like.</strong> Every change sets the same calendar months of two years against each other. Where a month is missing, the comparison is left blank.</li>
+          <li><strong>World and regional totals include estimates.</strong> Ember estimates countries that have not yet reported, so the latest months are the least certain and are often revised.</li>
+          <li><strong>Emissions are lifecycle emissions in CO₂ equivalent.</strong> They include upstream methane, supply chains and manufacturing, so wind, solar, hydro and nuclear are above zero. They are not comparable with stack CO₂ inventories.</li>
+          <li><strong>Monthly data can be narrower than annual data.</strong> Captive industrial power, small-scale solar and bioenergy are often under-reported by month. India's monthly coal data covers grid power only.</li>
+          <li><strong>Zero means Ember attributes nothing to that fuel.</strong> Where Ember lists no figure for a fuel in an otherwise complete month, it is read as zero. Months that omit a country's main fuels are treated as missing.</li>
+          <li><strong>February 2020 and 2024 had 29 days.</strong> The extra day adds about 3.6% to those months. No adjustment is made.</li>
+        </ul>
+        <p>Data: <a href="https://ember-energy.org/data/monthly-electricity-data/">Ember, Monthly Electricity Data</a>, CC BY 4.0. See <a href="https://files.ember-energy.org/public-downloads/ember_electricity_data_methodology.pdf">Ember's methodology</a>.</p>
+      </section>
+    </main>
+    <p id="error" class="notice" role="alert" hidden></p>
+    <div id="tooltip" class="tooltip" hidden></div>
+    <script type="module" src="./src/app.js"></script>
   </body>
 </html>

@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
+import { FUELS, checkRows, findIncomplete, packRows } from "../scripts/ember.mjs";
+
+const months = ["2019", "2020"].flatMap((y) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`));
+const fill = (a, b, bCount = 12) => months.map((_, i) => (i < 12 ? a : i < 12 + bCount ? b : null));
+const area = (name, coal, total, region = false) => ({ name, region, generation: { Coal: coal, [TOTAL]: total }, emissions: { Coal: coal, [TOTAL]: coal } });
+
+test("year to date uses the same months in both years", () => {
+  const a = area("A", fill(10, 12, 3), fill(20, 20, 3));
+  const ytd = compareYearToDate(a, "Coal", "generation", lastReported(a));
+  assert.equal(ytd.current, 36);
+  assert.equal(ytd.previous, 30);
+  assert.ok(Math.abs(ytd.pct - 20) < 1e-9);
+});
+
+test("a gap makes a period unavailable rather than understated", () => {
+  const coal = fill(10, 12, 6);
+  const total = fill(20, 20, 6);
+  coal[13] = null;
+  total[13] = null;
+  assert.equal(compareYearToDate(area("A", coal, total), "Coal", "generation", 17).current, null);
+});
+
+test("a phase-out counts as a fall of 100%", () => {
+  const a = area("A", fill(1, 0), fill(20, 20));
+  assert.equal(compareYearToDate(a, "Coal", "generation", 23).pct, -100);
+});
+
+test("tiny bases report no percentage, and shares report points", () => {
+  assert.equal(compareMonth(area("A", fill(0.01, 0.03), fill(1, 1)), "Coal", "generation", 12).pct, null);
+  const share = compareMonth(area("A", fill(10, 5), fill(20, 20)), "Coal", "share", 12);
+  assert.equal(share.change, -25);
+  assert.equal(share.pct, null);
+});
+
+test("period share is a ratio of sums, not a mean of monthly shares", () => {
+  const a = area("A", fill(0, 0), fill(1, 1));
+  a.generation.Coal[0] = 90;
+  a.generation[TOTAL][0] = 100;
+  assert.ok(Math.abs(measureOver(a, "Coal", "share", 0, 1) - (90 / 101) * 100) < 1e-9);
+});
+
+test("a part-year is not reported as a full year", () => {
+  const years = yearTotals(area("A", fill(10, 12, 3), fill(20, 20, 3)), "Coal", "generation", months, 14);
+  assert.deepEqual(years, [{ year: 2019, toDate: 30, full: 120 }, { year: 2020, toDate: 36, full: null }]);
+});
+
+test("countries without every month are excluded from the common comparison", () => {
+  const data = indexData({ months, areas: [area("World", fill(30, 30), fill(60, 60), true), area("A", fill(10, 12), fill(20, 20)), area("B", fill(10, 12, 2), fill(20, 20, 2))] });
+  const result = compareAreas(data, "Coal", "generation", 17);
+  assert.deepEqual(result.rows.map((r) => r.area.name), ["A"]);
+  assert.deepEqual(result.excluded.map((a) => a.name), ["B"]);
+});
+
+test("a fuel absent from a reported month packs as zero; an unreported month as null", () => {
+  const row = (source, month, generation) => ({ area: "A", isRegion: false, month, source, generation, generationYoy: null, emissions: 0 });
+  const packed = packRows([row("Coal", "2019-01", 1), row("Gas", "2019-01", 9), row(TOTAL, "2019-01", 10), row("Gas", "2019-03", 9), row(TOTAL, "2019-03", 9)]);
+  assert.deepEqual(packed.areas[0].generation.Coal, [1, null, 0]);
+});
+
+test("a month that omits the main fuel is treated as missing", () => {
+  const row = (source, month, generation) => ({ area: "A", isRegion: false, month, source, generation, generationYoy: null, emissions: 0 });
+  const month = (m, hydro, solar) => [...(hydro === null ? [] : [row("Hydro", m, hydro)]), row("Solar", m, solar), row(TOTAL, m, (hydro ?? 0) + solar)];
+  const rows = [...month("2019-01", 9, 1), ...month("2019-02", null, 1), ...month("2019-03", null, 1), ...month("2019-04", 9, 1)];
+  assert.deepEqual(findIncomplete(rows), ["A|2019-02", "A|2019-03"]);
+  assert.deepEqual(packRows(rows).areas[0].generation.Solar, [1, null, null, 1]);
+});
+
+test("the refresh check rejects fuels that do not add up", () => {
+  const rows = [{ area: "World", isRegion: true, month: "2019-01", source: "Coal", generation: 1, generationYoy: null, emissions: 1 }, { area: "World", isRegion: true, month: "2019-01", source: TOTAL, generation: 5, generationYoy: null, emissions: 1 }];
+  assert.ok(checkRows(rows).errors.some((e) => e.includes("Fuels sum to")));
+});
+
+test("published data: fuels sum to totals and the default window is usable", async () => {
+  const data = indexData(JSON.parse(await readFile(new URL("../data/ember-monthly.json", import.meta.url), "utf8")));
+  assert.ok(data.months[0].endsWith("-01"));
+  for (const a of data.areas) {
+    const parts = FUELS.map((fuel) => amounts(a, fuel));
+    a.generation[TOTAL].forEach((total, i) => {
+      if (total !== null) assert.ok(Math.abs(parts.reduce((s, p) => s + p[i], 0) - total) < 0.02, `${a.name} ${data.months[i]}`);
+    });
+  }
+  assert.ok(compareAreas(data, TOTAL, "generation", defaultThrough(data)).rows.length > 30);
+});
