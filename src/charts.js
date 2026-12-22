@@ -30,8 +30,8 @@ export const niceTicks = (min, max, count = 5) => {
   return Array.from({ length: last - first + 1 }, (_, i) => Number(((first + i) * step).toPrecision(12)));
 };
 
-const frame = (container, height, label) => {
-  const width = Math.max(280, container.clientWidth);
+const frame = (container, height, label, minWidth = 280) => {
+  const width = Math.max(minWidth, container.clientWidth);
   const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "img", "aria-label": label });
   container.replaceChildren(root);
   return { root, width, height };
@@ -240,7 +240,7 @@ export const inlineBar = (value, low, high, color) => {
 };
 
 export const smallLines = (container, { series, format, label }) => {
-  const { root, width, height } = frame(container, 130, label);
+  const { root, width, height } = frame(container, 130, label, 100);
   const all = series.flatMap((s) => s.values).filter((v) => v !== null);
   const top = niceTicks(0, Math.max(...all) || 1, 4).at(-1);
   const x = (i) => 3 + (i * (width - 6)) / 11;

@@ -9,10 +9,15 @@ Live site: https://cshearer1977.github.io/Coal-Power-Pulse/
 1. **The selected country and fuel.** Latest month, year to date and last 12 months, each against the same period a year earlier, with every year since 2020 on one chart.
 2. **Year-on-year change** for every month.
 3. **Annual totals**, split so that part-years are compared only with the same months of other years.
-4. **The fuel mix.** What rose and fell, for all nine Ember fuels.
-5. **All countries.** The largest rises and falls over a common set of months, and a sortable table.
+4. **The fuel mix.** What rose and fell this year, for all nine Ember fuels.
+5. **Each fuel by month**, every year since 2020 side by side.
+6. **All countries.** The largest rises and falls over a common set of months, and a sortable table.
 
 Each view is available as generation (TWh), share of generation (%) or lifecycle emissions (MtCO₂e). The address bar records the selection, so a view can be shared as a link.
+
+Every figure can be downloaded as a PNG (2,544 pixels wide) or an SVG with editable text, and its data as a CSV.
+
+**Edit text** under a figure makes its title, subtitle and footer editable. The new wording appears in the PNG and SVG. It stays with the current selection, is not saved to the site, and is lost when the page is reloaded.
 
 ## Run it
 
@@ -34,6 +39,7 @@ No API key is needed.
 | `src/metrics.js` | Every calculation on the page |
 | `src/app.js` | Wording, controls and tables |
 | `src/charts.js` | Chart drawing |
+| `src/export.js` | PNG, SVG and CSV downloads |
 | `src/theme.js` | GEM colors |
 | `scripts/ember.mjs` | Reads and checks Ember's release |
 | `scripts/refresh-data.mjs` | Downloads the release and updates the data file |

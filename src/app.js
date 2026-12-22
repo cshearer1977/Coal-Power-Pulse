@@ -1,5 +1,6 @@
 import * as M from "./metrics.js";
 import * as C from "./charts.js";
+import { downloadCsv, downloadFigure } from "./export.js";
 import { CURRENT_YEAR, EARLIER_YEAR, FUEL_COLORS, PREVIOUS_YEAR, highlightColor } from "./theme.js";
 
 const FIRST_YEAR = 2020;
@@ -91,6 +92,146 @@ const moversTitle = (rows, nameOf, what) => {
   return null;
 };
 
+/* ---------- downloads ---------- */
+
+// Filled in as each figure is drawn, so a file always matches what is shown.
+const tables = {};
+const changeUnit = () => (state.measure === "share" ? "percentage points" : unit());
+const hasPct = () => state.measure !== "share";
+const withPct = (cells, pct) => (hasPct() ? [...cells, pct] : cells);
+
+const slug = (text) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const fileName = (figure) => {
+  const last = M.lastReported(data.byName.get(state.area));
+  const parts = {
+    years: [state.area, state.fuel, state.measure, "by-month", data.months[last]],
+    change: [state.area, state.fuel, state.measure, "yearly-change", data.months[last]],
+    annual: [state.area, state.fuel, state.measure, "by-year", data.months[last]],
+    mix: [state.area, "fuel-mix", state.measure, data.months[last]],
+    monthly: [state.area, "all-fuels", state.measure, "by-month", data.months[last]],
+    areas: [state.scope, state.fuel, state.measure, `jan-to-${data.months[state.through]}`],
+  }[figure];
+  return ["power-pulse", ...parts.map(slug)].join("_");
+};
+
+/* ---------- editable text ---------- */
+
+// Rewritten titles, subtitles and footers. Each belongs to one figure and one
+// selection, so custom wording can never appear above different data. Edits
+// last until the page is reloaded.
+const FIGURES = ["years", "change", "annual", "mix", "monthly", "areas"];
+const FIELDS = { title: "Title", subtitle: "Subtitle", note: "Footer" };
+const edits = new Map();
+const editKey = (figure, field) => `${fileName(figure)}/${field}`;
+const isEdited = (figure) => Object.keys(FIELDS).some((field) => edits.has(editKey(figure, field)));
+
+const applyEdits = () => {
+  for (const figure of FIGURES) {
+    for (const field of Object.keys(FIELDS)) {
+      const text = edits.get(editKey(figure, field));
+      $(`${figure}-${field}`).classList.toggle("edited", text !== undefined);
+      if (text !== undefined) setText(`${figure}-${field}`, text);
+    }
+    const reset = document.querySelector(`[data-figure="${figure}"] .reset`);
+    if (reset) reset.hidden = !isEdited(figure);
+  }
+};
+
+const addEditor = (bar) => {
+  const key = bar.dataset.figure;
+  const figure = bar.closest("figure");
+  const fields = Object.keys(FIELDS).map((field) => ({ field, node: $(`${key}-${field}`) }));
+  const row = document.createElement("div");
+  row.className = "downloads no-export";
+  row.innerHTML = '<button type="button" class="edit" aria-pressed="false">Edit text</button><button type="button" class="reset" hidden>Reset text</button><span role="status"></span>';
+  row.dataset.figure = key;
+  const [edit, reset, status] = row.children;
+
+  const setEditing = (on) => {
+    figure.classList.toggle("editing", on);
+    edit.textContent = on ? "Done" : "Edit text";
+    edit.setAttribute("aria-pressed", on);
+    status.textContent = on ? "Click the title, subtitle or footer to change it. Edits stay with this selection until you reload the page." : "";
+    for (const { field, node } of fields) {
+      if (on) {
+        node.setAttribute("contenteditable", "plaintext-only");
+        if (node.contentEditable !== "plaintext-only") node.setAttribute("contenteditable", "true"); // older browsers
+        node.setAttribute("role", "textbox");
+        node.setAttribute("aria-multiline", "true");
+        node.setAttribute("aria-label", FIELDS[field]);
+      } else for (const name of ["contenteditable", "role", "aria-multiline", "aria-label"]) node.removeAttribute(name);
+    }
+  };
+
+  for (const { field, node } of fields) {
+    // The hint about highlighting years is for the page, not part of the footer.
+    node.addEventListener("focus", () => node.querySelector(".no-export")?.remove());
+    node.addEventListener("input", () => {
+      edits.set(editKey(key, field), node.innerText.replace(/\u00a0/g, " ").trim());
+      node.classList.add("edited");
+      reset.hidden = false;
+    });
+    node.addEventListener("paste", (event) => {
+      if (node.contentEditable === "plaintext-only") return;
+      event.preventDefault();
+      document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
+    });
+    node.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      setEditing(false);
+      edit.focus();
+    });
+  }
+  edit.addEventListener("click", () => {
+    const on = !figure.classList.contains("editing");
+    setEditing(on);
+    if (on) fields[0].node.focus();
+  });
+  reset.addEventListener("click", () => {
+    for (const { field } of fields) edits.delete(editKey(key, field));
+    render();
+    edit.focus({ preventScroll: true });
+  });
+  bar.after(row);
+};
+
+const addDownloads = () => {
+  for (const bar of document.querySelectorAll(".downloads")) {
+    const key = bar.dataset.figure;
+    const figure = bar.closest("figure");
+    const status = document.createElement("span");
+    status.setAttribute("role", "status");
+    const buttons = ["png", "svg", "csv"].map((format) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = format.toUpperCase();
+      button.setAttribute("aria-label", format === "csv" ? "Download the data as CSV" : `Download the figure as ${format.toUpperCase()}`);
+      button.addEventListener("click", async () => {
+        buttons.forEach((b) => { b.disabled = true; });
+        status.textContent = "";
+        try {
+          if (format === "csv") downloadCsv(tables[key], fileName(key));
+          else await downloadFigure(figure, format, fileName(key), render);
+        } catch (error) {
+          console.error(error);
+          status.textContent = "The download failed. Please try again.";
+        } finally {
+          buttons.forEach((b) => { b.disabled = false; });
+          button.focus({ preventScroll: true });
+        }
+      });
+      return button;
+    });
+    bar.append("Download", ...buttons, status);
+    // Figures are captured the moment a button is pressed, so wait for the
+    // fonts that decide where the text goes before offering them.
+    const figureButtons = buttons.slice(0, 2);
+    figureButtons.forEach((b) => { b.disabled = true; });
+    document.fonts.ready.then(() => figureButtons.forEach((b) => { b.disabled = false; }));
+    addEditor(bar);
+  }
+};
+
 /* ---------- selected area ---------- */
 
 const yearColor = (year, latest) => {
@@ -164,11 +305,20 @@ const renderYears = (area, last) => {
       return `<strong>${LONG[m]}</strong>${rows}${change?.change != null ? tipRow(`${newest.year} vs ${newest.year - 1}`, change.pct === null ? changeText(change.change) : pctText(change.pct)) : ""}`;
     },
   });
-  const note = `${SOURCE} Select an earlier year to highlight it.${truncated ? " The vertical axis does not start at zero." : ""}`;
+  const note = `${SOURCE}${truncated ? " The vertical axis does not start at zero." : ""}`;
   const absent = state.fuel === "Wind and solar" ? M.GROUPS[state.fuel].filter((fuel) => !M.reports(area, fuel)) : [];
   const partial = absent.length ? ` Ember shows no ${absent[0].toLowerCase()} generation for ${areaPhrase(area.name)}.` : "";
   setText("years-note", area.region ? `${note} Figures include Ember's estimates for countries that have not reported.` : note + partial);
+  $("years-note").insertAdjacentHTML("beforeend", '<span class="no-export"> Select an earlier year to highlight it.</span>');
 
+  tables.years = [
+    withPct(["Month", ...newestFirst.map((s) => `${s.year} (${unit()})`), `Change ${latest - 1} to ${latest} (${changeUnit()})`], `Change ${latest - 1} to ${latest} (%)`),
+    ...LONG.map((name, m) => {
+      const i = M.januaryOf(last) + m;
+      const r = i < data.months.length ? M.compareMonth(area, state.fuel, state.measure, i) : { change: null, pct: null };
+      return withPct([name, ...newestFirst.map((s) => s.values[m]), r.change], r.pct);
+    }),
+  ];
   $("years-table").innerHTML = `<table><thead><tr><th scope="col">${escape(unit())}</th>${newestFirst.map((s) => `<th scope="col">${s.year}</th>`).join("")}<th scope="col">Change, ${latest - 1}–${latest}</th></tr></thead><tbody>${LONG.map((name, m) => {
     const i = M.januaryOf(last) + m;
     const r = i < data.months.length ? M.compareMonth(area, state.fuel, state.measure, i) : { change: null, pct: null };
@@ -195,6 +345,10 @@ const renderChange = (area, last) => {
     format: changeAxisFormat, label: `Bar chart. ${$("change-title").textContent}`,
     tooltipFor: (i) => comparisonTip(monthYear(results[i].to), results[i]),
   });
+  tables.change = [
+    withPct(["Month", `Value (${unit()})`, `Same month a year earlier (${unit()})`, `Change (${changeUnit()})`], "Change (%)"),
+    ...results.map((r) => withPct([data.months[r.to], r.current, r.previous, r.change], r.pct)),
+  ];
   setText("change-note", `${SOURCE} February 2020 and 2024 had an extra day.`);
 };
 
@@ -232,7 +386,11 @@ const renderAnnual = (area, last) => {
       return `<strong>${r.year}</strong>${tipRow(wholeYear ? "Full year" : span(last), amount(r.toDate))}${wholeYear ? "" : tipRow("Full year", r.full === null ? "not yet complete" : amount(r.full))}${c.change === null ? "" : tipRow(`${wholeYear ? "" : `${span(last)} `}change on ${r.year - 1}`.trim(), c.pct === null ? changeText(c.change) : pctText(c.pct))}`;
     },
   });
-  setText("annual-note", `${SOURCE}${wholeYear ? "" : ` Compare the solid bars: they cover the same months in every year.`}`);
+  tables.annual = [
+    ["Year", ...(wholeYear ? [] : [`${span(last).replace("–", " to ")} (${unit()})`]), `Full year (${unit()})`],
+    ...years.map((y) => [String(y.year), ...(wholeYear ? [] : [y.toDate]), y.full]),
+  ];
+  setText("annual-note", `${SOURCE}${wholeYear ? "" : isShare ? " Every bar covers the same months." : " Compare the solid bars: they cover the same months in every year."}`);
 };
 
 const renderMix = (area, last) => {
@@ -264,19 +422,47 @@ const renderMix = (area, last) => {
   }
   $("mix-table").replaceChildren(table);
 
-  const latest = yearOf(last);
-  $("multiples-subtitle").innerHTML = `Each fuel by month: <strong style="border-bottom:3px solid ${CURRENT_YEAR}">${latest}</strong>, <strong style="border-bottom:3px solid ${PREVIOUS_YEAR}">${latest - 1}</strong> and <strong style="border-bottom:3px solid ${EARLIER_YEAR}">earlier years</strong>`;
-  $("multiples").replaceChildren(
-    ...present.map((fuel) => {
-      const cell = document.createElement("div");
-      const chart = document.createElement("div");
-      cell.innerHTML = `<p><strong>${fuel}</strong></p>`;
-      cell.append(chart);
-      queueMicrotask(() => C.smallLines(chart, { series: seriesByYear(area, fuel, last), format: axisFormat, label: `${fuel} by month and year` }));
-      return cell;
-    })
-  );
-  setText("mix-note", `${SOURCE} Each small chart has its own vertical scale. Percentages are left blank when the earlier figure is below ${M.MIN_BASE} ${state.measure === "emissions" ? "Mt" : "TWh"}.`);
+  const csvPeriod = `${span(last).replace("–", " to ")}`;
+  tables.mix = [
+    [...withPct(["Fuel", `${csvPeriod} ${yearOf(last)} (${unit()})`, `${csvPeriod} ${yearOf(last) - 1} (${unit()})`, `Change (${changeUnit()})`], "Change (%)"), ...(showShare ? [`Share of ${yearOf(last)} generation (%)`] : [])],
+    ...[...rows, ...(total ? [total] : [])].map((r) => [...withPct([r.fuel, r.current, r.previous, r.change], r.pct), ...(showShare ? [r.fuel === M.TOTAL ? 100 : share(r.fuel)] : [])]),
+  ];
+
+  setText("mix-note", hasPct() ? `${SOURCE} Percentages are left blank when the earlier figure is below ${M.MIN_BASE} ${state.measure === "emissions" ? "Mt" : "TWh"}.` : SOURCE);
+};
+
+const renderMonthly = (area, last) => {
+  const present = data.fuels.filter((fuel) => M.reports(area, fuel));
+  const changes = present.map((fuel) => M.compareMonth(area, fuel, state.measure, last).change);
+  const where = inArea(area.name);
+  const noun = { generation: "generation", share: "share of generation", emissions: "emissions" }[state.measure];
+  const higher = changes.filter((change) => change > 0).length;
+  const count = higher === present.length ? `All ${present.length} fuels` : higher === 0 ? `None of the ${present.length} fuels` : `${higher} of ${present.length} fuels`;
+  setText("monthly-title", present.length < 2 || changes.includes(null)
+    ? `${cap(noun)} by fuel and month ${where}`
+    : `${count} had ${state.measure === "share" ? "a higher" : "higher"} ${noun} ${where} in ${monthYear(last)} than a year earlier`);
+  setText("monthly-subtitle", `${cap(noun)} ${where} by fuel and month, ${FIRST_YEAR}–${yearOf(last)}, in ${state.measure === "share" ? "percent" : unit()}`);
+
+  const charts = present.map((fuel) => ({ fuel, series: seriesByYear(area, fuel, last) }));
+  const years = [...(charts[0]?.series ?? [])].sort((a, b) => b.year - a.year);
+  const key = years.filter((s) => s.emphasis).map((s) => [s.color, s.year]);
+  if (years.some((s) => !s.emphasis)) key.push([EARLIER_YEAR, key.length > 2 ? "Other years" : "Earlier years"]);
+  $("monthly-legend").innerHTML = key.map(([color, label]) => `<span><i style="background:${color}"></i>${label}</span>`).join("");
+
+  const cells = charts.map(({ fuel }) => {
+    const cell = document.createElement("div");
+    cell.innerHTML = `<p><strong>${fuel}</strong></p><div></div>`;
+    return cell;
+  });
+  $("monthly-charts").replaceChildren(...cells);
+  charts.forEach(({ fuel, series }, i) => C.smallLines(cells[i].lastElementChild, { series, format: axisFormat, label: `${fuel} by month and year` }));
+
+  const columns = state.measure === "share" ? present : [...present, M.TOTAL];
+  tables.monthly = [["Month", ...columns.map((fuel) => `${fuel} (${unit()})`)]];
+  for (let i = data.months.indexOf(`${FIRST_YEAR}-01`); i <= last; i += 1) {
+    tables.monthly.push([data.months[i], ...columns.map((fuel) => M.measureOver(area, fuel, state.measure, i, i))]);
+  }
+  setText("monthly-note", `${SOURCE} Each chart has its own vertical scale.`);
 };
 
 /* ---------- all areas ---------- */
@@ -330,6 +516,12 @@ const renderAreas = () => {
 
   const shortSpan = through % 12 === 0 ? "Jan" : `Jan–${monthName(through).slice(0, 3)}`;
   const labels = { current: `${shortSpan} ${yearOf(through)}`, previous: `${shortSpan} ${yearOf(through) - 1}` };
+  const csvSpan = span(through).replace("–", " to ");
+  tables.areas = [
+    withPct(["Area", "Latest month", `Latest month value (${unit()})`, `Latest month change on a year earlier (${hasPct() ? "%" : changeUnit()})`,
+      `${csvSpan} ${yearOf(through)} (${unit()})`, `${csvSpan} ${yearOf(through) - 1} (${unit()})`, `Change (${changeUnit()})`], "Change (%)"),
+    ...table.map((r) => withPct([r.name, data.months[r.latest], r.latestValue, r.latestPct, r.current, r.previous, r.change], r.pct)),
+  ];
   const columns = COLUMNS.filter(([key]) => measure !== "share" || key !== "pct");
   const el = document.createElement("table");
   el.innerHTML = `<thead><tr>${columns.map(([key, label]) => `<th scope="col" aria-sort="${state.sort === key ? (state.descending ? "descending" : "ascending") : "none"}"><button type="button" class="link" data-key="${key}">${labels[key] ?? label}${state.sort === key ? (state.descending ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead><tbody>${table.map((r) => `<tr class="${r.name === state.area ? "selected" : ""}"><th scope="row"><button type="button" class="link" data-area="${escape(r.name)}">${escape(r.name)}</button></th><td>${shortMonthYear(r.latest)}</td><td>${plain(r.latestValue)}</td><td>${measure === "share" ? changeText(r.latestPct) : pctText(r.latestPct)}</td><td>${plain(r.current)}</td><td>${plain(r.previous)}</td><td>${changeText(r.change).replace(` ${unit()}`, "")}</td>${measure === "share" ? "" : `<td>${pctText(r.pct)}</td>`}</tr>`).join("")}</tbody>`;
@@ -352,6 +544,7 @@ const renderAreas = () => {
     regions || covered === null ? "" : `The countries compared made up ${number(covered, 0)}% of world ${fuel === M.TOTAL ? "" : `${fuelPhrase(fuel)} `}generation in the same months of ${yearOf(through) - 1}.`,
     missing.length ? `Not compared, because months are missing: ${missing.join(", ")}.` : "",
   ].filter(Boolean).join(" "));
+  applyEdits();
 };
 
 /* ---------- wiring ---------- */
@@ -373,6 +566,8 @@ const renderArea = () => {
     renderAnnual(area, last);
   } else setText("absent", `Ember’s monthly data shows no ${fuelPhrase(state.fuel)} generation for ${areaPhrase(area.name)}. Choose another fuel, or see the fuel mix below.`);
   renderMix(area, last);
+  renderMonthly(area, last);
+  applyEdits();
 };
 
 const render = () => {
@@ -444,6 +639,8 @@ const start = async () => {
   setText("data-status", `World data through ${monthYear(worldLast)}; some countries through ${monthYear(newest)}. Data last updated ${updated}.`);
 
   document.querySelectorAll("figcaption").forEach((caption) => caption.insertAdjacentHTML("beforeend", '<img src="./assets/gem-logo.svg" alt="Global Energy Monitor" height="40" />'));
+
+  addDownloads();
 
   $("controls").addEventListener("submit", (event) => event.preventDefault());
   for (const key of ["area", "fuel", "measure"]) $(key).addEventListener("change", (event) => choose({ [key]: event.target.value }));

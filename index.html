@@ -12,6 +12,7 @@
   </head>
   <body>
     <header class="site-header">
+      <a class="site-logo" href="https://globalenergymonitor.org/"><img src="./assets/gem-logo.svg" alt="Global Energy Monitor" width="147" height="64" /></a>
       <h1>Power Pulse</h1>
       <p>Monthly electricity generation by country and fuel, compared with the same months in previous years.</p>
       <p id="data-status" class="small"></p>
@@ -30,11 +31,12 @@
       <figure>
         <h2 id="years-title"></h2>
         <p id="years-subtitle" class="subtitle"></p>
-        <dl id="stats" class="stats"></dl>
+        <dl id="stats" class="stats no-export"></dl>
         <div id="years-legend" class="legend" role="group" aria-label="Years to highlight"></div>
         <div id="years-chart" class="chart"></div>
         <figcaption><p id="years-note"></p></figcaption>
-        <details>
+        <div class="downloads no-export" data-figure="years"></div>
+        <details class="no-export">
           <summary>Show the monthly figures</summary>
           <div id="years-table" class="table-wrap"></div>
         </details>
@@ -45,6 +47,7 @@
         <p id="change-subtitle" class="subtitle"></p>
         <div id="change-chart" class="chart"></div>
         <figcaption><p id="change-note"></p></figcaption>
+        <div class="downloads no-export" data-figure="change"></div>
       </figure>
 
       <figure>
@@ -53,27 +56,37 @@
         <div id="annual-legend" class="legend"></div>
         <div id="annual-chart" class="chart"></div>
         <figcaption><p id="annual-note"></p></figcaption>
+        <div class="downloads no-export" data-figure="annual"></div>
       </figure>
 
       <figure>
         <h2 id="mix-title"></h2>
         <p id="mix-subtitle" class="subtitle"></p>
         <div id="mix-table" class="table-wrap"></div>
-        <p id="multiples-subtitle" class="subtitle spaced"></p>
-        <div id="multiples" class="multiples"></div>
         <figcaption><p id="mix-note"></p></figcaption>
+        <div class="downloads no-export" data-figure="mix"></div>
+      </figure>
+
+      <figure>
+        <h2 id="monthly-title"></h2>
+        <p id="monthly-subtitle" class="subtitle"></p>
+        <div id="monthly-legend" class="legend"></div>
+        <div id="monthly-charts" class="multiples"></div>
+        <figcaption><p id="monthly-note"></p></figcaption>
+        <div class="downloads no-export" data-figure="monthly"></div>
       </figure>
 
       <figure>
         <h2 id="areas-title"></h2>
         <p id="areas-subtitle" class="subtitle"></p>
-        <div class="controls inline">
+        <div class="controls inline no-export">
           <label>Compare January through <select id="through"></select></label>
           <label>Show <select id="scope"><option value="countries">Countries</option><option value="regions">Regions</option></select></label>
         </div>
         <div id="areas-chart" class="chart"></div>
-        <div id="areas-table" class="table-wrap tall"></div>
+        <div id="areas-table" class="table-wrap tall no-export"></div>
         <figcaption><p id="areas-note"></p></figcaption>
+        <div class="downloads no-export" data-figure="areas"></div>
       </figure>
 
       <section class="method">

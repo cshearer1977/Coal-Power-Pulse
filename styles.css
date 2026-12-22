@@ -14,12 +14,13 @@ html { font-size: 16px; }
 body { margin: 0; background: #fff; color: var(--text); font: 400 1rem/1.45 var(--head); }
 .site-header, main, .notice { max-width: 848px; margin-inline: auto; padding-inline: 24px; }
 .site-header { padding-top: 40px; padding-bottom: 24px; }
+.site-logo { display: inline-block; margin-bottom: 24px; }
+.site-logo img { display: block; width: auto; height: 64px; }
 h1 { margin: 0 0 8px; font-size: 2.25rem; line-height: 1.15; }
 h2 { margin: 0 0 8px; font-size: 1.75rem; line-height: 1.2; font-weight: 700; text-wrap: balance; }
 .site-header p { margin: 0; font-size: 1.125rem; max-width: 60ch; }
 .site-header .small { font-size: 0.875rem; margin-top: 12px; }
 .subtitle { margin: 0 0 24px; font-size: 1.125rem; line-height: 1.45; }
-.subtitle.spaced { margin-top: 40px; margin-bottom: 16px; }
 a { color: var(--teal); }
 
 .controls {
@@ -79,6 +80,7 @@ td.bar svg { display: block; width: 100%; height: 22px; }
 details { margin-top: 20px; }
 summary { cursor: pointer; font: 600 1rem var(--body); }
 
+.legend + .multiples { margin-top: 20px; }
 .multiples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 20px; }
 .multiples p { margin: 0 0 4px; font: 400 1rem/1.25 var(--body); }
 .multiples p strong { font-weight: 600; }
@@ -90,12 +92,31 @@ summary { cursor: pointer; font: 600 1rem var(--body); }
 .method { margin: 72px 0; padding-top: 32px; border-top: 1px solid var(--text); }
 .method li { margin-bottom: 10px; max-width: 72ch; }
 
+.downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; font: 600 1rem var(--body); }
+.downloads button { min-height: 36px; padding: 4px 14px; font: 600 1rem var(--body); color: var(--text); background: #fff; border: 1px solid #6e8c91; border-radius: 4px; cursor: pointer; }
+.downloads button:hover { background: var(--warm-white); }
+.downloads button:disabled { opacity: 0.5; cursor: default; }
+.downloads [role="status"] { font-weight: 400; }
+
+.edited { white-space: pre-line; }
+.downloads + .downloads { margin-top: 8px; }
+.editing [contenteditable] { white-space: pre-wrap; min-width: 200px; min-height: 1.3em; border-radius: 2px; outline: 1px dashed #6e8c91; outline-offset: 4px; cursor: text; }
+.editing [contenteditable]:focus { outline: 2px solid var(--teal); }
+
+/* Set for an instant while a figure is measured for download: 800px wide,
+   whatever the size of the screen. */
+.exporting main { width: 848px; max-width: none; }
+.exporting .no-export { display: none; }
+
 @media (max-width: 640px) {
+  .site-header { padding-top: 24px; }
+  .site-logo { margin-bottom: 16px; }
+  .site-logo img { height: 48px; }
   .controls { position: static; gap: 8px 12px; padding-inline: 16px; }
   .controls:not(.inline) label { flex-basis: 40%; font-size: 0.875rem; }
-  .site-header, main { padding-inline: 16px; }
-  h2 { font-size: 1.4rem; }
+  .site-header, body:not(.exporting) main { padding-inline: 16px; }
+  body:not(.exporting) h2 { font-size: 1.4rem; }
   .stats { grid-template-columns: 1fr; gap: 12px; }
-  .multiples { grid-template-columns: repeat(2, 1fr); }
-  svg text { font-size: 14px; }
+  body:not(.exporting) .multiples { grid-template-columns: repeat(2, 1fr); }
+  body:not(.exporting) svg text { font-size: 14px; }
 }
