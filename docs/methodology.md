@@ -30,10 +30,18 @@ The CSV replaced the Ember API as the source in December 2026. The two held the 
 
 - **Demand** is Ember's figure: total generation plus net imports. It includes grid losses. The refresh checks that identity in every area and month.
 - **Trade data**: Ember lists no trade for some countries, including Japan, Australia, Brazil and Mexico, so their demand equals generation. The figure's notes name them. Four countries (Armenia, Kyrgyzstan, Singapore and Tajikistan) have trade data in only some months. Their demand is treated as missing in the other months, because comparing the two would show a change that never happened.
-- **"Met"** compares TWh added by a source with TWh added by demand over the same months. It does not show which plants served which demand, or whether supply matched demand hour by hour.
-- **What supplied it**: the change in each source and in net imports adds up to the change in demand. A source's share can pass 100% when others fall, and is not shown when demand rose by less than 0.05 TWh. Shares above 300% are labeled ">300%", because demand hardly grew.
-- **Where demand growth is met**: countries are grouped by whether wind and solar, or all clean power, grew by at least as much as demand, at least half as much, or less. The chart shows the 20 largest electricity users. The headline and group counts cover every country with data.
+- **Growth against growth**: the TWh a source added is compared with the TWh demand added over the same months. "Equaled or exceeded" describes those totals only. It does not show which plants served which demand, or that supply matched demand hour by hour or around the clock.
+- **By source**: the change in each source and in net imports adds up to the change in demand. A source's share can pass 100% when others fall, and is not shown when demand rose by less than 0.05 TWh. Shares above 300% are labeled ">300%", because demand hardly grew.
+- **By country**: countries are grouped by whether wind and solar, or all clean power, grew by at least as much as demand, at least half as much, or less. The chart shows the 20 largest electricity users. The headline and group counts cover every country with data.
+- **Clean power** follows Ember's grouping: wind, solar, hydro, nuclear, bioenergy and other renewables. Its published clean total equals the sum of these in every area and month. Clean does not mean zero emissions.
 - **Periods**: past years are full calendar years. The current year, the period since March 2026 and the comparison with 2019 run to each country's latest month, with at least three months required. The 2019 comparison sets this year's months against the same months of 2019, which smooths out single-year swings.
+
+## Coal power in China's provinces
+
+- **Source**: [Ember, China Electricity Data](https://ember-energy.org/data/china-electricity-data/) (CC BY 4.0), a separate file from the global release. It covers 31 provincial-level regions.
+- **Estimates**: Ember scales the provinces to the national total for each fuel. It divides provincial thermal power between coal, gas, other fossil fuels and bioenergy, starting from plant capacity in GEM's data, and allocates much of the solar. See [Ember's method](https://storage.googleapis.com/emb-prod-bkt-publicdata/public-downloads/ember_china_generation_methodology.pdf).
+- **Generation, not demand**: Ember publishes no provincial demand, and provinces trade large amounts of power.
+- **Checks**: the refresh requires 31 provinces, fuels that sum to each total within 0.02 TWh, and provinces that sum to the national coal and total figures within 0.5%. If this file fails, its last good data stays and the rest of the site still updates.
 
 ## Coal and gas since the Hormuz closure
 

@@ -13,10 +13,11 @@ Live site: https://cshearer1977.github.io/Coal-Power-Pulse/
 3. **Annual totals**, split so that part-years are compared only with the same months of other years.
 4. **The fuel mix.** What rose and fell this year, for all nine Ember fuels.
 5. **Each fuel by month**, every year since 2020 side by side.
-6. **What supplied the growth in demand** in the selected country, by source and net imports, for the same months of each year.
-7. **Where wind and solar are keeping up with demand**, or all clean power, by country, for any year, since the Hormuz closure or since 2019.
+6. **Growth in demand** in the selected country beside the change in each source and net imports, for the same months of each year.
+7. **Growth in wind and solar compared with growth in demand**, or all clean power, by country, for any year, since the Hormuz closure or since 2019.
 8. **World growth by country** for any calendar year or since the Hormuz closure: all electricity, wind and solar, and coal.
-9. **All countries.** The largest rises and falls over a common set of months, and a sortable table.
+9. **Coal power in China's provinces**, beside wind and solar and all electricity, by year or since the Hormuz closure.
+10. **All countries.** The largest rises and falls over a common set of months, and a sortable table.
 
 **Then, coal and gas since the Hormuz closure**, from March 2026 or another start month: where gas fell and what rose most, coal or any other fuel beside every other source, for the world or one country, where gas lost share to coal or to wind and solar, and one country before and after.
 

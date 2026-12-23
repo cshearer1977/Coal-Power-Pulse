@@ -16,6 +16,9 @@ export const indexData = (data) => ({
   ...data,
   position: new Map(data.months.map((month, i) => [month, i])),
   byName: new Map(data.areas.map((area) => [area.name, area])),
+  // China's own row comes first, then its 31 provinces.
+  china: data.provinces?.[0] ?? null,
+  provinces: data.provinces?.slice(1) ?? [],
 });
 
 // False when Ember shows no generation from the fuel in any month.

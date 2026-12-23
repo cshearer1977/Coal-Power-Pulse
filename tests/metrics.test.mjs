@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, fuelShift, acrossYears, growthByArea, REST, beforeAndAfter, compareShifts, whatRoseMost, LOWER, compareDemand, howFarMet, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
-import { FUELS, checkRows, findIncomplete, packRows } from "../scripts/ember.mjs";
+import { FUELS, checkProvinces, checkRows, findIncomplete, packProvinces, packRows } from "../scripts/ember.mjs";
 
 const months = ["2019", "2020"].flatMap((y) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`));
 const fill = (a, b, bCount = 12) => months.map((_, i) => (i < 12 ? a : i < 12 + bCount ? b : null));
@@ -146,6 +146,25 @@ test("published data: fuels sum to totals and the default window is usable", asy
   }
   for (const a of data.areas) if (!a.trade) assert.deepEqual(a.demand, a.generation[TOTAL], a.name);
   assert.ok(compareAreas(data, TOTAL, "generation", defaultThrough(data)).rows.length > 30);
+});
+
+test("provinces must add up to the national figure", () => {
+  const row = (area, source, generation) => ({ area, month: "2019-01", source, generation });
+  const names = Array.from({ length: 31 }, (_, i) => `P${String(i).padStart(2, "0")}`);
+  const rows = (national) => [...names.flatMap((name) => [row(name, "Coal", 2), row(name, TOTAL, 2)]), row("China", "Coal", national), row("China", TOTAL, national)];
+  assert.deepEqual(checkProvinces(rows(62)), []);
+  assert.ok(checkProvinces(rows(70)).some((e) => e.startsWith("Provinces sum to")));
+  assert.ok(checkProvinces(rows(62).slice(2)).some((e) => e.includes("30 provinces")));
+  const packed = packProvinces(rows(62), ["2019-01", "2019-02"]);
+  assert.deepEqual([packed[0].name, packed.length, packed[1].generation.Coal], ["China", 32, [2, null]]);
+});
+
+test("published data: provincial coal changes add up to China's", async () => {
+  const data = indexData(JSON.parse(await readFile(new URL("../data/ember-monthly.json", import.meta.url), "utf8")));
+  const from = data.position.get("2026-03");
+  const sum = data.provinces.reduce((acc, p) => acc + fuelShift(p, from).fuels.Coal.change, 0);
+  assert.equal(data.provinces.length, 31);
+  assert.ok(Math.abs(sum - fuelShift(data.china, from).fuels.Coal.change) < 2);
 });
 
 test("published data: every country's fuel changes add up", async () => {

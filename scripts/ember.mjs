@@ -4,6 +4,9 @@
 export const SOURCE_URL =
   "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_monthly_global.csv";
 
+export const PROVINCES_URL =
+  "https://files.ember-energy.org/public-downloads/generation/outputs/release_chn_subnational_generation_monthly.csv";
+
 // 2019 is loaded only as the baseline for 2020 year-on-year changes.
 export const START_MONTH = "2019-01";
 
@@ -32,7 +35,10 @@ const COLUMNS = {
   emissions: "Emissions (MtCO2e)",
 };
 
-const AREA_NAMES = { EU: "European Union" };
+// The China file has one row per province, and none for demand or trade.
+export const PROVINCE_COLUMNS = { ...COLUMNS, area: "Province", type: "ISO 3 code" };
+
+const AREA_NAMES = { EU: "European Union", "China (total)": "China" };
 
 const splitCsvLine = (line) => {
   if (!line.includes('"')) return line.split(",");
@@ -64,11 +70,11 @@ const toNumber = (text) => {
   return value;
 };
 
-export const parseCsv = (text) => {
+export const parseCsv = (text, columns = COLUMNS) => {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean);
   const header = splitCsvLine(lines[0]);
   const at = Object.fromEntries(
-    Object.entries(COLUMNS).map(([key, name]) => {
+    Object.entries(columns).map(([key, name]) => {
       const index = header.indexOf(name);
       if (index === -1) throw new Error(`Ember CSV no longer has the column "${name}"`);
       return [key, index];
@@ -243,4 +249,52 @@ export const packRows = (rows) => {
         return { name: area.name, region: area.region, trade, demand, generation: pack("generation"), emissions: pack("emissions") };
       }),
   };
+};
+
+/* ---------- China by province ---------- */
+
+export const PROVINCE_COUNT = 31;
+
+export const checkProvinces = (rows, today = new Date()) => {
+  const errors = [];
+  const byKey = new Map();
+  for (const row of rows) {
+    const key = `${row.area}|${row.source}|${row.month}`;
+    if (byKey.has(key)) errors.push(`Duplicate row: ${key}`);
+    byKey.set(key, row.generation);
+    if (row.generation === null || row.generation < 0) errors.push(`Missing or negative generation: ${key}`);
+  }
+  const names = [...new Set(rows.map((row) => row.area))].filter((name) => name !== "China");
+  if (names.length !== PROVINCE_COUNT) errors.push(`${names.length} provinces in the release; expected ${PROVINCE_COUNT}`);
+  const months = [...new Set(rows.map((row) => row.month))].sort();
+  if (months.at(-1) > today.toISOString().slice(0, 7)) errors.push(`Data dated in the future: ${months.at(-1)}`);
+
+  for (const month of months) {
+    for (const name of [...names, "China"]) {
+      const total = byKey.get(`${name}|${TOTAL}|${month}`);
+      const sum = FUELS.reduce((acc, fuel) => acc + (byKey.get(`${name}|${fuel}|${month}`) ?? 0), 0);
+      if (total === undefined || Math.abs(sum - total) > 0.02) errors.push(`Fuels sum to ${sum.toFixed(3)}, not ${total} TWh: ${name} ${month}`);
+    }
+    // Ember scales provinces to the national figure for each fuel.
+    for (const source of ["Coal", TOTAL]) {
+      const national = byKey.get(`China|${source}|${month}`);
+      const sum = names.reduce((acc, name) => acc + (byKey.get(`${name}|${source}|${month}`) ?? 0), 0);
+      if (!(Math.abs(sum - national) <= 0.005 * national)) errors.push(`Provinces sum to ${sum.toFixed(1)}, not ${national} TWh: ${source} ${month}`);
+    }
+  }
+  return errors;
+};
+
+// The same shape as the main areas, generation only, with China first.
+export const packProvinces = (rows, months) => {
+  const values = new Map(rows.map((row) => [`${row.area}|${row.source}|${row.month}`, row.generation]));
+  const names = [...new Set(rows.map((row) => row.area))].sort((a, b) => (b === "China") - (a === "China") || a.localeCompare(b, "en"));
+  return names.map((name) => ({
+    name,
+    generation: Object.fromEntries(
+      [...FUELS, TOTAL]
+        .map((source) => [source, months.map((month) => values.get(`${name}|${source}|${month}`) ?? null)])
+        .filter(([, series]) => series.some((value) => value))
+    ),
+  }));
 };
