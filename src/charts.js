@@ -549,11 +549,11 @@ export const pairedBars = (container, { groups, format, label, tooltipFor, onPic
 // its value. A square can be split into bands, first part at the bottom.
 // Highlighted tiles are shaded as one block.
 // tiles: [{ id, name, column, row, value, text, highlight, color, parts: [{ value, color }] }]
-// notes: [{ column, row, lines: [string] }]; key: [{ value, text }]
-export const tileMap = (container, { tiles, notes = [], key, keyTitle, room = 58, label, tooltipFor }) => {
+// notes: [{ column, row, lines: [string] }]; compass: [{ column, row, text }]; key: [{ value, text }]
+export const tileMap = (container, { tiles, notes = [], compass = [], key, keyTitle, room = 58, label, tooltipFor }) => {
   const columns = Math.max(...tiles.map((tile) => tile.column)) + 1;
   const rows = Math.max(...tiles.map((tile) => tile.row)) + 1;
-  const tileHeight = room + 40;
+  const tileHeight = room + 50;
   const { root, width } = frame(container, rows * tileHeight, label);
   const tileWidth = width / columns;
   const largest = Math.max(...tiles.map((tile) => Math.abs(tile.value)), ...key.map((item) => item.value)) || 1;
@@ -561,8 +561,13 @@ export const tileMap = (container, { tiles, notes = [], key, keyTitle, room = 58
   const left = (tile) => tile.column * tileWidth;
   const top = (tile) => tile.row * tileHeight;
 
-  for (const tile of tiles.filter((t) => t.highlight)) {
-    root.append(svg("rect", { x: left(tile), y: top(tile), width: tileWidth + 0.5, height: tileHeight + 0.5, fill: "#F2F2EB" }));
+  // Tiles touch, with a thin white line between them, so together they read as
+  // one country rather than as loose squares.
+  for (const tile of tiles) {
+    root.append(svg("rect", { x: left(tile) + 1, y: top(tile) + 1, width: tileWidth - 2, height: tileHeight - 2, fill: tile.highlight ? "#DEDBC9" : "#F2F2EB" }));
+  }
+  for (const mark of compass) {
+    root.append(svg("text", { class: "strong", x: left(mark) + tileWidth / 2, y: top(mark) + tileHeight / 2 + 5, "text-anchor": "middle", "letter-spacing": 1.5, style: "fill:#6E8C91" }, mark.text));
   }
   for (const tile of tiles) {
     const center = left(tile) + tileWidth / 2;
@@ -570,11 +575,11 @@ export const tileMap = (container, { tiles, notes = [], key, keyTitle, room = 58
     const group = svg("g");
     group.append(
       svg("rect", { x: left(tile), y: top(tile), width: tileWidth, height: tileHeight, fill: "transparent" }),
-      svg("rect", { x: center - size / 2, y: top(tile) + room + 2 - size, width: size, height: size, fill: tile.color ?? "#BECCCF" }),
-      svg("text", { x: center, y: top(tile) + room + 19, "text-anchor": "middle" }, tile.name),
-      svg("text", { class: "strong", x: center, y: top(tile) + room + 36, "text-anchor": "middle" }, tile.text)
+      svg("rect", { x: center - size / 2, y: top(tile) + room + 7 - size, width: size, height: size, fill: tile.color ?? "#BECCCF" }),
+      svg("text", { x: center, y: top(tile) + room + 24, "text-anchor": "middle" }, tile.name),
+      svg("text", { class: "strong", x: center, y: top(tile) + room + 41, "text-anchor": "middle" }, tile.text)
     );
-    let bottom = top(tile) + room + 2;
+    let bottom = top(tile) + room + 7;
     for (const part of tile.parts ?? []) {
       const height = (part.value / tile.value) * size;
       bottom -= height;
@@ -593,8 +598,8 @@ export const tileMap = (container, { tiles, notes = [], key, keyTitle, room = 58
   for (const item of key) {
     const size = side(item.value);
     root.append(
-      svg("rect", { x: x + 0.5, y: tileHeight - 4 - size, width: size, height: size, fill: "none", stroke: "#3A4A50", "stroke-width": 1 }),
-      svg("text", { x: x + size + 6, y: tileHeight - 6 }, item.text)
+      svg("rect", { x: x + 0.5, y: 36 + side(key[0].value) - size, width: size, height: size, fill: "none", stroke: "#3A4A50", "stroke-width": 1 }),
+      svg("text", { x: x + size + 6, y: 34 + side(key[0].value) }, item.text)
     );
     x += size + textWidth(item.text) + 28;
   }

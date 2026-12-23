@@ -956,13 +956,17 @@ const renderYearly = () => {
 
 // Where each province sits on the tile map: [column, row].
 const PROVINCE_TILES = {
-  Heilongjiang: [7, 0], "Inner Mongolia": [4, 1], Beijing: [5, 1], Jilin: [7, 1],
-  Xinjiang: [0, 2], Gansu: [1, 2], Ningxia: [2, 2], Shaanxi: [3, 2], Shanxi: [4, 2], Hebei: [5, 2], Tianjin: [6, 2], Liaoning: [7, 2],
-  Qinghai: [1, 3], Henan: [4, 3], Shandong: [5, 3], Jiangsu: [6, 3],
-  "Tibet (Xizang)": [0, 4], Sichuan: [2, 4], Chongqing: [3, 4], Hubei: [4, 4], Anhui: [5, 4], Zhejiang: [6, 4], Shanghai: [7, 4],
-  Yunnan: [2, 5], Guizhou: [3, 5], Hunan: [4, 5], Jiangxi: [5, 5], Fujian: [6, 5],
-  Guangxi: [3, 6], Guangdong: [4, 6], Hainan: [4, 7],
+  Heilongjiang: [6, 0],
+  Beijing: [4, 1], Liaoning: [5, 1], Jilin: [6, 1],
+  Xinjiang: [0, 2], Ningxia: [1, 2], "Inner Mongolia": [2, 2], Shanxi: [3, 2], Hebei: [4, 2], Tianjin: [5, 2],
+  Qinghai: [0, 3], Gansu: [1, 3], Shaanxi: [2, 3], Henan: [3, 3], Shandong: [4, 3], Jiangsu: [5, 3], Shanghai: [6, 3],
+  "Tibet (Xizang)": [0, 4], Sichuan: [1, 4], Chongqing: [2, 4], Hubei: [3, 4], Anhui: [4, 4], Zhejiang: [5, 4],
+  Yunnan: [1, 5], Guizhou: [2, 5], Hunan: [3, 5], Jiangxi: [4, 5], Fujian: [5, 5],
+  Guangxi: [2, 6], Guangdong: [3, 6],
+  Hainan: [3, 7],
 };
+// Compass markers in the empty cells around the map.
+const COMPASS = [{ column: 3, row: 1, text: "NORTH" }, { column: 0, row: 5, text: "WEST" }, { column: 6, row: 4, text: "EAST" }, { column: 2, row: 7, text: "SOUTH" }];
 // The area of China Southern Power Grid, run separately from the rest.
 const SOUTHERN_GRID = ["Guangdong", "Guangxi", "Guizhou", "Hainan", "Yunnan"];
 const FELL = "#016B83";
@@ -1012,14 +1016,14 @@ const drawProvinceMix = (from, when) => {
     const byName = new Map(rows.map((r) => [r.area.name, r]));
     C.tileMap(chart, {
       tiles: rows.map((r) => ({ ...tileOf(r), value: r.total.current, text: text(r), parts: parts(r) })),
-      key: keySizes(rows[0].total.current), keyTitle: "Area shows total generation", room: 76, label: `Tile map. ${label}`, tooltipFor: (id) => tip(byName.get(id)),
+      key: keySizes(rows[0].total.current), keyTitle: "Area shows total generation", compass: COMPASS, room: 76, label: `Tile map. ${label}`, tooltipFor: (id) => tip(byName.get(id)),
     });
   } else {
     C.stackedRows(chart, { rows: rows.map((r) => ({ name: r.area.name, text: text(r), parts: parts(r) })), label: `Bar chart. ${label}`, tooltipFor: (i) => tip(rows[i]) });
   }
   setText("provinces-note", [
     "Source: Ember, China Electricity Data (CC BY 4.0).",
-    "Shows where power was generated, not where it was used: provinces trade large amounts of power.",
+    "Shows where power was generated, not where it was used.",
     "Everything else is mainly nuclear, gas and bioenergy.",
     "Ember estimates how thermal power divides between coal and gas, and much of the solar.",
   ].join(" "));
@@ -1067,13 +1071,14 @@ const renderProvinces = () => {
   const whole = (value) => number(value, Math.abs(value) >= 10 ? 0 : 1);
   // The regional split leads only when it is clean: every southern province up
   // and the rest down overall.
-  setText("provinces-title", south.every((r) => changeOf(r, "Coal") >= M.MIN_BASE) && restCoal <= -NOTABLE
+  const southLeads = south.every((r) => changeOf(r, "Coal") >= M.MIN_BASE) && restCoal <= -NOTABLE;
+  setText("provinces-title", southLeads
     ? `Coal power rose ${whole(southCoal)} TWh across China’s southern grid ${when} and fell ${whole(restCoal)} TWh elsewhere`
     : rose ? `Coal power rose in ${rose} of China’s ${rows.length} provinces ${when}, led by ${rows[0].area.name}, ${pct <= -0.05 ? "but" : "and"} ${nation}`
     : `Coal power did not rise in any of China’s provinces ${when}`);
   const period = periodOf(china);
   const moved = (value, name) => `${name} ${value >= 0 ? "rose" : "fell"} ${whole(value)} TWh`;
-  setText("provinces-subtitle", `Change in coal generation by province from a year earlier, ${period}, in TWh. In the southern grid, ${moved(total(south, M.TOTAL), "total generation")} and ${moved(total(south, "Hydro"), "hydro")}.`);
+  setText("provinces-subtitle", `Change in coal generation by province from a year earlier, ${period}, in TWh${southLeads ? `. In the southern grid, ${moved(total(south, M.TOTAL), "total generation")} and ${moved(total(south, "Hydro"), "hydro")}.` : ""}`);
 
   const byArea = (r, title) => `<strong>${escape(title)}, ${period}</strong><div>Change on a year earlier, TWh</div>` +
     M.SHIFT_FUELS.filter((fuel) => r.fuels[fuel].current || r.fuels[fuel].previous).map((fuel) => tipRow(fuel, twh(r.fuels[fuel].change), FUEL_COLORS[fuel])).join("") + tipRow("All electricity", twh(r.total.change));
@@ -1086,9 +1091,14 @@ const renderProvinces = () => {
     C.tileMap(chart, {
       tiles: rows.map((r) => {
         const value = changeOf(r, "Coal");
-        return { ...tileOf(r), value, text: twh(value), highlight: inSouth(r), color: value > 0 ? FUEL_COLORS.Coal : value < 0 ? FELL : null };
+        return { ...tileOf(r), value, text: twh(value), highlight: southLeads && inSouth(r), color: value > 0 ? FUEL_COLORS.Coal : value < 0 ? FELL : null };
       }),
-      notes: [{ column: 5, row: 6, lines: ["Southern grid (shaded)", `${twh(southCoal)} TWh`] }, { column: 5, row: 7, lines: ["All other provinces", `${twh(restCoal)} TWh`] }],
+      compass: COMPASS,
+      // Shaded and explained only when the headline is about it.
+      notes: southLeads ? [
+        { column: 4, row: 6, lines: ["Southern grid (shaded)", `${twh(southCoal)} TWh`, "Trades little power with the rest of China"] },
+        { column: 4, row: 7, lines: ["All other provinces", `${twh(restCoal)} TWh`] },
+      ] : [],
       key: keySizes(largest), keyTitle: "Area shows the size of the change", label: `Tile map. ${label}`, tooltipFor: (id) => tipFor.get(id),
     });
   } else {
@@ -1101,10 +1111,10 @@ const renderProvinces = () => {
 
   setText("provinces-note", [
     "Source: Ember, China Electricity Data (CC BY 4.0).",
-    "The southern grid is Guangdong, Guangxi, Guizhou, Hainan and Yunnan.",
+    southLeads ? "The southern grid is Guangdong, Guangxi, Guizhou, Hainan and Yunnan." : "",
     "Ember estimates how each province’s thermal power divides between coal and gas.",
     "Shows where power was generated, not where it was used.",
-  ].join(" "));
+  ].filter(Boolean).join(" "));
   provinceTable("Change, TWh", rows, china, (part) => twh(part.change));
   const both = (test) => rows.filter(test).map((r) => r.area.name).join(", ");
   const dry = both((r) => changeOf(r, "Coal") >= NOTABLE && changeOf(r, "Hydro") <= -NOTABLE);
@@ -1113,8 +1123,9 @@ const renderProvinces = () => {
     ...PROVINCE_BASICS,
     dry ? `Coal rose and hydro fell by at least ${NOTABLE} TWh each in ${dry}.` : "",
     gas ? `Coal rose and gas fell by at least ${NOTABLE} TWh each in ${gas}.` : "",
+    southLeads ? "The southern grid is run by China Southern Power Grid. State Grid runs most of the rest. Few lines connect the two, so a shortfall in the south is met mostly from within it." : "",
     `Coal is counted as rising where it rose by at least ${M.MIN_BASE} TWh.`,
-    "Provinces trade large amounts of power, so a change in generation is not a change in local demand.",
+    "Some provinces send power to others, so a change in generation is not a change in local demand.",
     "Provincial figures can differ slightly from the national total.",
     MAP_CREDIT,
   ]);
