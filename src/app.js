@@ -20,7 +20,7 @@ let data;
 // Default start for the gas figures: the first full month of the Hormuz closure.
 const HORMUZ = "2026-03";
 const SINCE_HORMUZ = `since-${HORMUZ}`; // its value in the period menu and in links
-const state = { indiaPeriod: 0, growthArea: "World", provincePeriod: 0, window: "year", demandPeriod: 0, demandSource: "Wind and solar", from: 0, year: 0, spot: "South Korea", contextArea: "World", contextFuel: "Coal", area: "World", fuel: "Coal", measure: "generation", through: 0, scope: "countries", sort: "current", descending: true, highlighted: new Set() };
+const state = { provinceView: "change", indiaPeriod: 0, growthArea: "World", provincePeriod: 0, window: "year", demandPeriod: 0, demandSource: "Wind and solar", from: 0, year: 0, spot: "South Korea", contextArea: "World", contextFuel: "Coal", area: "World", fuel: "Coal", measure: "generation", through: 0, scope: "countries", sort: "current", descending: true, highlighted: new Set() };
 
 /* ---------- wording and number formats ---------- */
 
@@ -115,7 +115,7 @@ const fileName = (figure) => {
     yearly: ["world-growth-by-country", state.year === SINCE_HORMUZ ? `from-${HORMUZ}` : String(state.year)],
     context: [state.contextArea, state.contextFuel, "in-context", `from-${data.months[state.from]}`],
     growth: [state.growthArea, "demand-growth-by-source", $("window").value === SINCE_HORMUZ ? `from-${HORMUZ}` : `jan-to-${data.months[M.lastReported(data.byName.get(state.growthArea))]}`],
-    provinces: ["china-coal-by-province", state.provincePeriod === SINCE_HORMUZ ? `from-${HORMUZ}` : String(state.provincePeriod)],
+    provinces: [state.provinceView === "mix" ? "china-mix-by-province" : "china-coal-by-province", state.provincePeriod === SINCE_HORMUZ ? `from-${HORMUZ}` : String(state.provincePeriod)],
     india: ["india-demand-growth-by-region", state.indiaPeriod === SINCE_HORMUZ ? `from-${HORMUZ}` : String(state.indiaPeriod)],
     demand: ["demand-growth", state.demandSource, state.demandPeriod === SINCE_HORMUZ ? `from-${HORMUZ}` : String(state.demandPeriod)],
     shift: ["gas-fell", "what-rose", `from-${data.months[state.from]}`],
@@ -954,7 +954,87 @@ const renderYearly = () => {
 
 /* ---------- coal in China's provinces ---------- */
 
-const PROVINCE_PANELS = [["Coal", "Coal"], ["Wind and solar", "Wind and solar"], [M.TOTAL, "All electricity"]];
+// Where each province sits on the tile map: [column, row].
+const PROVINCE_TILES = {
+  Heilongjiang: [7, 0], "Inner Mongolia": [4, 1], Beijing: [5, 1], Jilin: [7, 1],
+  Xinjiang: [0, 2], Gansu: [1, 2], Ningxia: [2, 2], Shaanxi: [3, 2], Shanxi: [4, 2], Hebei: [5, 2], Tianjin: [6, 2], Liaoning: [7, 2],
+  Qinghai: [1, 3], Henan: [4, 3], Shandong: [5, 3], Jiangsu: [6, 3],
+  "Tibet (Xizang)": [0, 4], Sichuan: [2, 4], Chongqing: [3, 4], Hubei: [4, 4], Anhui: [5, 4], Zhejiang: [6, 4], Shanghai: [7, 4],
+  Yunnan: [2, 5], Guizhou: [3, 5], Hunan: [4, 5], Jiangxi: [5, 5], Fujian: [6, 5],
+  Guangxi: [3, 6], Guangdong: [4, 6], Hainan: [4, 7],
+};
+// The area of China Southern Power Grid, run separately from the rest.
+const SOUTHERN_GRID = ["Guangdong", "Guangxi", "Guizhou", "Hainan", "Yunnan"];
+const FELL = "#016B83";
+const PROVINCE_VIEWS = { change: "Change in coal power", mix: "Generation mix" };
+const MIX_BANDS = [["Coal", "Coal"], ["Wind and solar", "Wind and solar"], ["Hydro", "Hydro"], ["Everything else", "Other"]];
+const SHORT_SOURCE = { Coal: "coal", "Wind and solar": "wind/solar", Hydro: "hydro", Nuclear: "nuclear", Gas: "gas", Other: "other" };
+// Two reference sizes for a map's key, the larger no bigger than the largest square.
+const keySizes = (largest) => [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1].filter((size) => size <= largest).slice(0, 3).filter((_, n) => n !== 1).map((value) => ({ value, text: `${value} TWh` }));
+const placed = (rows) => rows.every((r) => PROVINCE_TILES[r.area.name]);
+const tileOf = (r) => ({ id: r.area.name, name: r.area.name.replace(" (Xizang)", ""), column: PROVINCE_TILES[r.area.name][0], row: PROVINCE_TILES[r.area.name][1] });
+const PROVINCE_SOURCES = ["Coal", "Gas", "Wind and solar", "Hydro", "Nuclear", M.TOTAL];
+const provinceTable = (heading, rows, china, show) => {
+  $("provinces-table").innerHTML = `<table><thead><tr><th scope="col">${heading}</th>${PROVINCE_SOURCES.map((source) => `<th scope="col">${source === M.TOTAL ? "All electricity" : source}</th>`).join("")}</tr></thead><tbody>${[...rows, china].map((r) => `<tr class="${r === china ? "total" : ""}"><th scope="row">${r === china ? "China" : escape(r.area.name)}</th>${PROVINCE_SOURCES.map((source) => `<td>${show(source === M.TOTAL ? r.total : r.fuels[source])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+};
+const PROVINCE_BASICS = [
+  "The 31 provinces include municipalities and autonomous regions. Hong Kong, Macao and Taiwan are not included.",
+  "Ember splits each province’s thermal power between coal, gas, other fossil fuels and bioenergy, starting from plant capacity in GEM’s data. The split matters most where there is a lot of gas power, such as Guangdong, Jiangsu and Zhejiang.",
+];
+const MAP_CREDIT = "The map places provinces roughly where they are, not to scale. Its layout was inspired by a graphic by Ember.";
+const listItems = (items) => items.filter(Boolean).map((text) => `<li>${escape(text)}</li>`).join("");
+
+// Where each province's power came from: a box for total generation, split by
+// source. It is generation, not demand, which Ember does not publish by province.
+const drawProvinceMix = (from, when) => {
+  const china = M.fuelShift(data.china, from);
+  const rows = data.provinces.map((area) => M.fuelShift(area, from)).sort((a, b) => b.total.current - a.total.current);
+  const period = periodOf(china);
+  const share = (r, source) => (r.fuels[source].current / r.total.current) * 100;
+  const largestSource = (r) => [...M.SHIFT_FUELS].sort((a, b) => r.fuels[b].current - r.fuels[a].current)[0];
+  const led = (source) => rows.filter((r) => largestSource(r) === source).length;
+  const also = [["Hydro", "hydro"], ["Wind and solar", "wind and solar"]].filter(([source]) => led(source)).map(([source, name]) => `${name} in ${led(source)}`);
+  setText("provinces-title", `Coal was the largest source of power in ${led("Coal")} of China’s ${rows.length} provinces ${when}${also.length ? `, ${also.length === 2 ? also.join(" and ") : `and ${also[0]}`}` : ""}`);
+  setText("provinces-subtitle", `Electricity generation by province and source, ${period}. ${$("provinces-chart").clientWidth >= 640 ? "Each box’s area" : "Each bar’s length"} shows total generation. Labels name the largest source and its share.`);
+  $("provinces-legend").innerHTML = MIX_BANDS.map(([name, key]) => `<span><i style="background:${FUEL_COLORS[key]}"></i>${name}</span>`).join("");
+  const main = ["Coal", "Wind and solar", "Hydro"];
+  const parts = (r) => {
+    const values = main.map((source) => Math.max(0, r.fuels[source].current));
+    return [...values, Math.max(0, r.total.current - values.reduce((sum, value) => sum + value, 0))].map((value, n) => ({ value, color: FUEL_COLORS[MIX_BANDS[n][1]] }));
+  };
+  const show = (value) => `${number(value, digitsFor(value))} TWh`;
+  const tip = (r) => `<strong>${escape(r.area.name)}, ${period}</strong>` +
+    M.SHIFT_FUELS.filter((fuel) => r.fuels[fuel].current >= 0.005).sort((a, b) => r.fuels[b].current - r.fuels[a].current).map((fuel) => tipRow(fuel, `${number(share(r, fuel), 0)}% (${show(r.fuels[fuel].current)})`, FUEL_COLORS[fuel])).join("") + tipRow("All electricity", show(r.total.current));
+  const chart = $("provinces-chart");
+  const label = $("provinces-title").textContent;
+  const text = (r) => `${number(share(r, largestSource(r)), 0)}% ${SHORT_SOURCE[largestSource(r)]}`;
+  if (chart.clientWidth >= 640 && placed(rows)) {
+    const byName = new Map(rows.map((r) => [r.area.name, r]));
+    C.tileMap(chart, {
+      tiles: rows.map((r) => ({ ...tileOf(r), value: r.total.current, text: text(r), parts: parts(r) })),
+      key: keySizes(rows[0].total.current), keyTitle: "Area shows total generation", room: 76, label: `Tile map. ${label}`, tooltipFor: (id) => tip(byName.get(id)),
+    });
+  } else {
+    C.stackedRows(chart, { rows: rows.map((r) => ({ name: r.area.name, text: text(r), parts: parts(r) })), label: `Bar chart. ${label}`, tooltipFor: (i) => tip(rows[i]) });
+  }
+  setText("provinces-note", [
+    "Source: Ember, China Electricity Data (CC BY 4.0).",
+    "Shows where power was generated, not where it was used: provinces trade large amounts of power.",
+    "Everything else is mainly nuclear, gas and bioenergy.",
+    "Ember estimates how thermal power divides between coal and gas, and much of the solar.",
+  ].join(" "));
+  provinceTable("Generation, TWh", rows, china, (part) => number(part.current, digitsFor(part.current)));
+  $("provinces-details").innerHTML = listItems([
+    ...PROVINCE_BASICS,
+    "Wind and solar are counted together when naming the largest source.",
+    "Total generation is not a measure of demand. Yunnan and Sichuan generate far more than they use, while Guangdong and Zhejiang rely on power from other provinces.",
+    MAP_CREDIT,
+  ]);
+  tables.provinces = [
+    ["Province", "From", "To", "All electricity (TWh)", ...M.SHIFT_FUELS.map((fuel) => `${fuel} (TWh)`), ...M.SHIFT_FUELS.map((fuel) => `${fuel} share (%)`)],
+    ...[...rows, china].map((r) => [r === china ? "China (national total)" : r.area.name, data.months[r.from], data.months[r.to], r.total.current, ...M.SHIFT_FUELS.map((fuel) => r.fuels[fuel].current), ...M.SHIFT_FUELS.map((fuel) => share(r, fuel))]),
+  ];
+};
 const NOTABLE = 1; // TWh, the smallest change named in the notes
 const provinceYears = () => {
   const newest = yearOf(M.lastReported(data.china) - M.MIN_SHIFT_MONTHS + 1);
@@ -972,47 +1052,75 @@ const renderProvinces = () => {
   const last = M.lastReported(data.china);
   const when = sinceHormuz ? (last > from + 11 ? `in the 12 months from ${monthYear(from)}` : "since Hormuz")
     : last < from + 11 ? `so far in ${state.provincePeriod}` : `in ${state.provincePeriod}`;
+  if (state.provinceView === "mix") {
+    drawProvinceMix(from, when);
+    applyEdits();
+    return;
+  }
   const rose = rows.filter((r) => changeOf(r, "Coal") >= M.MIN_BASE).length;
   const { pct } = china.fuels.Coal;
   const nation = Math.abs(pct) < 0.05 ? "was flat nationwide" : `${pct > 0 ? "rose" : "fell"} ${number(pct, 1)}% nationwide`;
-  setText("provinces-title", rose
-    ? `Coal power rose in ${rose} of China’s ${rows.length} provinces ${when}, led by ${rows[0].area.name}, ${pct <= -0.05 ? "but" : "and"} ${nation}`
+  const inSouth = (r) => SOUTHERN_GRID.includes(r.area.name);
+  const total = (list, source) => list.reduce((sum, r) => sum + changeOf(r, source), 0);
+  const [south, rest] = [rows.filter(inSouth), rows.filter((r) => !inSouth(r))];
+  const [southCoal, restCoal] = [total(south, "Coal"), total(rest, "Coal")];
+  const whole = (value) => number(value, Math.abs(value) >= 10 ? 0 : 1);
+  // The regional split leads only when it is clean: every southern province up
+  // and the rest down overall.
+  setText("provinces-title", south.every((r) => changeOf(r, "Coal") >= M.MIN_BASE) && restCoal <= -NOTABLE
+    ? `Coal power rose ${whole(southCoal)} TWh across China’s southern grid ${when} and fell ${whole(restCoal)} TWh elsewhere`
+    : rose ? `Coal power rose in ${rose} of China’s ${rows.length} provinces ${when}, led by ${rows[0].area.name}, ${pct <= -0.05 ? "but" : "and"} ${nation}`
     : `Coal power did not rise in any of China’s provinces ${when}`);
   const period = periodOf(china);
-  setText("provinces-subtitle", `Change in generation from a year earlier, ${period}, in TWh`);
+  const moved = (value, name) => `${name} ${value >= 0 ? "rose" : "fell"} ${whole(value)} TWh`;
+  setText("provinces-subtitle", `Change in coal generation by province from a year earlier, ${period}, in TWh. In the southern grid, ${moved(total(south, M.TOTAL), "total generation")} and ${moved(total(south, "Hydro"), "hydro")}.`);
 
   const byArea = (r, title) => `<strong>${escape(title)}, ${period}</strong><div>Change on a year earlier, TWh</div>` +
     M.SHIFT_FUELS.filter((fuel) => r.fuels[fuel].current || r.fuels[fuel].previous).map((fuel) => tipRow(fuel, twh(r.fuels[fuel].change), FUEL_COLORS[fuel])).join("") + tipRow("All electricity", twh(r.total.change));
-  // Three stacked lists of 31 would be very long on a phone, so it shows coal
-  // alone. The rest is in the tooltip and the CSV.
   const chart = $("provinces-chart");
-  const panels = chart.clientWidth < 640 ? PROVINCE_PANELS.slice(0, 1) : PROVINCE_PANELS;
-  C.panelBars(chart, {
-    names: rows.map((r) => r.area.name), format: twh, label: `Bar charts. ${$("provinces-title").textContent}`,
-    panels: panels.map(([source, heading]) => ({ heading, total: `China ${twh(changeOf(china, source))}`, color: FUEL_COLORS[source], values: rows.map((r) => changeOf(r, source)) })),
-    tooltipFor: (_, i) => byArea(rows[i], rows[i].area.name),
-  });
+  const label = `${$("provinces-title").textContent}`;
+  const tipFor = new Map(rows.map((r) => [r.area.name, byArea(r, r.area.name)]));
+  $("provinces-legend").innerHTML = `<span><i style="background:${FUEL_COLORS.Coal}"></i>Coal power rose</span><span><i style="background:${FELL}"></i>Coal power fell</span>`;
+  if (chart.clientWidth >= 640 && placed(rows)) {
+    const largest = Math.max(...rows.map((r) => Math.abs(changeOf(r, "Coal"))));
+    C.tileMap(chart, {
+      tiles: rows.map((r) => {
+        const value = changeOf(r, "Coal");
+        return { ...tileOf(r), value, text: twh(value), highlight: inSouth(r), color: value > 0 ? FUEL_COLORS.Coal : value < 0 ? FELL : null };
+      }),
+      notes: [{ column: 5, row: 6, lines: ["Southern grid (shaded)", `${twh(southCoal)} TWh`] }, { column: 5, row: 7, lines: ["All other provinces", `${twh(restCoal)} TWh`] }],
+      key: keySizes(largest), keyTitle: "Area shows the size of the change", label: `Tile map. ${label}`, tooltipFor: (id) => tipFor.get(id),
+    });
+  } else {
+    // Too narrow for a map with readable names, so a phone gets a ranked list.
+    C.divergingBars(chart, {
+      rows: rows.map((r) => ({ name: r.area.name, value: changeOf(r, "Coal"), text: twh(changeOf(r, "Coal")), color: changeOf(r, "Coal") < 0 ? FELL : FUEL_COLORS.Coal })),
+      label: `Bar chart. ${label}`, tooltipFor: (i) => tipFor.get(rows[i].area.name),
+    });
+  }
 
   setText("provinces-note", [
     "Source: Ember, China Electricity Data (CC BY 4.0).",
-    "Ember estimates how each province’s thermal power divides between coal and gas, and much of its solar.",
+    "The southern grid is Guangdong, Guangxi, Guizhou, Hainan and Yunnan.",
+    "Ember estimates how each province’s thermal power divides between coal and gas.",
     "Shows where power was generated, not where it was used.",
   ].join(" "));
+  provinceTable("Change, TWh", rows, china, (part) => twh(part.change));
   const both = (test) => rows.filter(test).map((r) => r.area.name).join(", ");
   const dry = both((r) => changeOf(r, "Coal") >= NOTABLE && changeOf(r, "Hydro") <= -NOTABLE);
   const gas = both((r) => changeOf(r, "Coal") >= NOTABLE && changeOf(r, "Gas") <= -NOTABLE);
-  $("provinces-details").innerHTML = [
-    "The 31 provinces include municipalities and autonomous regions. Hong Kong, Macao and Taiwan are not included.",
-    "Ember splits each province’s thermal power between coal, gas, other fossil fuels and bioenergy, starting from plant capacity in GEM’s data. The split matters most where there is a lot of gas power, such as Guangdong, Jiangsu and Zhejiang.",
+  $("provinces-details").innerHTML = listItems([
+    ...PROVINCE_BASICS,
     dry ? `Coal rose and hydro fell by at least ${NOTABLE} TWh each in ${dry}.` : "",
     gas ? `Coal rose and gas fell by at least ${NOTABLE} TWh each in ${gas}.` : "",
     `Coal is counted as rising where it rose by at least ${M.MIN_BASE} TWh.`,
     "Provinces trade large amounts of power, so a change in generation is not a change in local demand.",
     "Provincial figures can differ slightly from the national total.",
-  ].filter(Boolean).map((text) => `<li>${escape(text)}</li>`).join("");
+    MAP_CREDIT,
+  ]);
   tables.provinces = [
-    ["Province", "From", "To", "Coal (TWh)", "Coal a year earlier (TWh)", "Coal change (%)", ...M.SHIFT_FUELS.map((fuel) => `${fuel} change (TWh)`), "All electricity change (TWh)", "All electricity (TWh)"],
-    ...[...rows, china].map((r) => [r === china ? "China (national total)" : r.area.name, data.months[r.from], data.months[r.to], r.fuels.Coal.current, r.fuels.Coal.previous, r.fuels.Coal.pct,
+    ["Province", "Grid", "From", "To", "Coal (TWh)", "Coal a year earlier (TWh)", "Coal change (%)", ...M.SHIFT_FUELS.map((fuel) => `${fuel} change (TWh)`), "All electricity change (TWh)", "All electricity (TWh)"],
+    ...[...rows, china].map((r) => [r === china ? "China (national total)" : r.area.name, r === china ? "" : inSouth(r) ? "Southern grid" : "Other", data.months[r.from], data.months[r.to], r.fuels.Coal.current, r.fuels.Coal.previous, r.fuels.Coal.pct,
       ...M.SHIFT_FUELS.map((fuel) => r.fuels[fuel].change), r.total.change, r.total.current]),
   ];
   applyEdits();
@@ -1306,6 +1414,7 @@ const writeHash = () => {
   if (state.growthArea !== "World") params.set("growth", state.growthArea);
   if (state.window !== "year") params.set("months", state.window);
   if (state.demandPeriod !== demandYears()[0]) params.set("demand", state.demandPeriod);
+  if (state.provinceView !== "change") params.set("map", state.provinceView);
   if (data.china && state.provincePeriod !== provinceYears()[0]) params.set("provinces", state.provincePeriod);
   if (data.india && state.indiaPeriod !== indiaYears()[0]) params.set("india", state.indiaPeriod);
   if (state.demandSource !== "Wind and solar") params.set("supply", state.demandSource);
@@ -1369,6 +1478,8 @@ const choose = (changes) => {
       ...before.map((year) => [year]),
     ]);
     $("provinces-period").value = state.provincePeriod;
+    $("provinces-view").innerHTML = options(Object.entries(PROVINCE_VIEWS));
+    $("provinces-view").value = state.provinceView;
   }
   if (data.india) {
     const [latest, ...before] = indiaYears();
@@ -1430,6 +1541,7 @@ const readHash = () => {
   state.demandPeriod = [SINCE_HORMUZ, SINCE_2019].includes(demand) ? demand : demandYears().includes(Number(demand)) ? Number(demand) : demandYears()[0];
   if (data.china) {
     const period = params.get("provinces");
+    state.provinceView = params.get("map") === "mix" ? "mix" : "change";
     state.provincePeriod = period === SINCE_HORMUZ ? period : provinceYears().includes(Number(period)) ? Number(period) : provinceYears()[0];
   }
   if (data.india) {
@@ -1448,7 +1560,7 @@ const linkTarget = () => {
   const explorer = state.area !== "World" || state.fuel !== "Coal" || state.measure !== "generation" || ["through", "scope"].some((key) => params.has(key));
   if (explorer || performance.getEntriesByType("navigation")[0]?.type !== "navigate") return null;
   if (params.has("india")) return "india";
-  if (params.has("provinces")) return "provinces";
+  if (params.has("provinces") || params.has("map")) return "provinces";
   if (params.has("demand") || params.has("supply")) return "demand";
   if (params.has("growth") || params.has("months")) return "growth";
   if (params.has("year")) return "yearly";
@@ -1485,6 +1597,7 @@ const start = async () => {
   $("window").addEventListener("change", (event) => { state.window = event.target.value; writeHash(); renderGrowth(); });
   $("growth-area").addEventListener("change", (event) => { state.growthArea = event.target.value; writeHash(); renderGrowth(); });
   $("demand-period").addEventListener("change", (event) => { const { value } = event.target; state.demandPeriod = Number(value) || value; writeHash(); renderDemand(); });
+  $("provinces-view").addEventListener("change", (event) => { state.provinceView = event.target.value; writeHash(); renderProvinces(); });
   $("provinces-period").addEventListener("change", (event) => { const { value } = event.target; state.provincePeriod = Number(value) || value; writeHash(); renderProvinces(); });
   $("india-period").addEventListener("change", (event) => { const { value } = event.target; state.indiaPeriod = Number(value) || value; writeHash(); renderIndia(); });
   $("demand-source").addEventListener("change", (event) => { state.demandSource = event.target.value; writeHash(); renderDemand(); });

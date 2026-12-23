@@ -544,3 +544,83 @@ export const pairedBars = (container, { groups, format, label, tooltipFor, onPic
     }
   }
 };
+
+// Provinces on a grid that follows the map, each with a square whose area shows
+// its value. A square can be split into bands, first part at the bottom.
+// Highlighted tiles are shaded as one block.
+// tiles: [{ id, name, column, row, value, text, highlight, color, parts: [{ value, color }] }]
+// notes: [{ column, row, lines: [string] }]; key: [{ value, text }]
+export const tileMap = (container, { tiles, notes = [], key, keyTitle, room = 58, label, tooltipFor }) => {
+  const columns = Math.max(...tiles.map((tile) => tile.column)) + 1;
+  const rows = Math.max(...tiles.map((tile) => tile.row)) + 1;
+  const tileHeight = room + 40;
+  const { root, width } = frame(container, rows * tileHeight, label);
+  const tileWidth = width / columns;
+  const largest = Math.max(...tiles.map((tile) => Math.abs(tile.value)), ...key.map((item) => item.value)) || 1;
+  const side = (value) => Math.sqrt(Math.abs(value) / largest) * room;
+  const left = (tile) => tile.column * tileWidth;
+  const top = (tile) => tile.row * tileHeight;
+
+  for (const tile of tiles.filter((t) => t.highlight)) {
+    root.append(svg("rect", { x: left(tile), y: top(tile), width: tileWidth + 0.5, height: tileHeight + 0.5, fill: "#F2F2EB" }));
+  }
+  for (const tile of tiles) {
+    const center = left(tile) + tileWidth / 2;
+    const size = Math.max(side(tile.value), 2);
+    const group = svg("g");
+    group.append(
+      svg("rect", { x: left(tile), y: top(tile), width: tileWidth, height: tileHeight, fill: "transparent" }),
+      svg("rect", { x: center - size / 2, y: top(tile) + room + 2 - size, width: size, height: size, fill: tile.color ?? "#BECCCF" }),
+      svg("text", { x: center, y: top(tile) + room + 19, "text-anchor": "middle" }, tile.name),
+      svg("text", { class: "strong", x: center, y: top(tile) + room + 36, "text-anchor": "middle" }, tile.text)
+    );
+    let bottom = top(tile) + room + 2;
+    for (const part of tile.parts ?? []) {
+      const height = (part.value / tile.value) * size;
+      bottom -= height;
+      if (height > 0.1) group.append(svg("rect", { x: center - size / 2, y: bottom, width: size, height, fill: part.color, stroke: "#FFFFFF", "stroke-width": height > 3 ? 0.75 : 0 }));
+    }
+    group.addEventListener("pointermove", (event) => showTooltip(tooltipFor(tile.id), event.clientX, event.clientY));
+    group.addEventListener("pointerleave", hideTooltip);
+    root.append(group);
+  }
+  for (const note of notes) {
+    note.lines.forEach((line, i) => root.append(svg("text", { class: i === 0 ? "strong" : "", x: note.column * tileWidth + 8, y: note.row * tileHeight + 24 + i * 20 }, line)));
+  }
+  // The size key fills the empty north-west corner.
+  root.append(svg("text", { class: "strong", x: 0, y: 18 }, keyTitle));
+  let x = 0;
+  for (const item of key) {
+    const size = side(item.value);
+    root.append(
+      svg("rect", { x: x + 0.5, y: tileHeight - 4 - size, width: size, height: size, fill: "none", stroke: "#3A4A50", "stroke-width": 1 }),
+      svg("text", { x: x + size + 6, y: tileHeight - 6 }, item.text)
+    );
+    x += size + textWidth(item.text) + 28;
+  }
+};
+
+// One bar a row, its length showing the total and its bands the parts.
+// rows: [{ name, text, parts: [{ value, color }] }]
+export const stackedRows = (container, { rows, label, tooltipFor }) => {
+  const rowHeight = 28;
+  const { root, width } = frame(container, rows.length * rowHeight + 8, label);
+  const start = Math.max(...rows.map((row) => textWidth(row.name))) + 12;
+  const room = Math.max(...rows.map((row) => textWidth(row.text))) + 10;
+  const totals = rows.map((row) => row.parts.reduce((sum, part) => sum + part.value, 0));
+  const scale = (width - start - room) / Math.max(...totals);
+  rows.forEach((row, i) => {
+    const y = i * rowHeight + 4;
+    const group = svg("g");
+    group.append(svg("rect", { x: 0, y, width, height: rowHeight, fill: "transparent" }), svg("text", { x: 0, y: y + 19 }, row.name));
+    let x = start;
+    for (const part of row.parts) {
+      group.append(svg("rect", { x, y: y + 4, width: part.value * scale, height: rowHeight - 8, fill: part.color }));
+      x += part.value * scale;
+    }
+    group.append(svg("text", { x: x + 6, y: y + 19 }, row.text));
+    group.addEventListener("pointermove", (event) => showTooltip(tooltipFor(i), event.clientX, event.clientY));
+    group.addEventListener("pointerleave", hideTooltip);
+    root.append(group);
+  });
+};

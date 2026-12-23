@@ -37,11 +37,13 @@ The CSV replaced the Ember API as the source in December 2026. The two held the 
 - **Clean power** follows Ember's grouping: wind, solar, hydro, nuclear, bioenergy and other renewables. Its published clean total equals the sum of these in every area and month. Clean does not mean zero emissions.
 - **Periods**: past years are full calendar years. The current year, the period since March 2026 and the comparison with 2019 run to each country's latest month, with at least three months required. The 2019 comparison sets this year's months against the same months of 2019, which smooths out single-year swings.
 
-## Coal power in China's provinces
+## China's provinces
 
 - **Source**: [Ember, China Electricity Data](https://ember-energy.org/data/china-electricity-data/) (CC BY 4.0), a separate file from the global release. It covers 31 provincial-level regions.
 - **Estimates**: Ember scales the provinces to the national total for each fuel. It divides provincial thermal power between coal, gas, other fossil fuels and bioenergy, starting from plant capacity in GEM's data, and allocates much of the solar. See [Ember's method](https://storage.googleapis.com/emb-prod-bkt-publicdata/public-downloads/ember_china_generation_methodology.pdf).
-- **Generation, not demand**: Ember publishes no provincial demand, and provinces trade large amounts of power.
+- **Southern grid**: Guangdong, Guangxi, Guizhou, Hainan and Yunnan, the area of China Southern Power Grid. The headline compares it with the other 26 provinces only when coal rose in all five and fell overall in the rest. Otherwise it counts the provinces where coal rose. Both totals add up provinces, so their sum can differ slightly from the national figure.
+- **Map**: each square's area is proportional to the change in coal generation or, in the generation mix view, to total generation. Positions are approximate.
+- **Generation, not demand**: Ember publishes no provincial demand, and provinces trade large amounts of power. Total generation is therefore never used as a stand-in for demand: in 2025 Yunnan generated well over its own use, and Guangdong well under.
 - **Checks**: the refresh requires 31 provinces, fuels that sum to each total within 0.02 TWh, and provinces that sum to the national coal and total figures within 0.5%. If this file fails, its last good data stays and the rest of the site still updates.
 
 ## Demand growth in India's grid regions

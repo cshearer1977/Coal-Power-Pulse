@@ -191,10 +191,15 @@
         <figure id="provinces">
           <h2 id="provinces-title"></h2>
           <p id="provinces-subtitle" class="subtitle"></p>
-          <div class="controls inline no-export"><label>Period <select id="provinces-period"></select></label></div>
+          <div class="controls inline no-export">
+            <label>Show <select id="provinces-view"></select></label>
+            <label>Period <select id="provinces-period"></select></label>
+          </div>
+          <div id="provinces-legend" class="legend"></div>
           <div id="provinces-chart" class="chart"></div>
           <figcaption><p id="provinces-note"></p></figcaption>
           <div class="downloads no-export" data-figure="provinces"></div>
+          <details class="no-export"><summary>Show every province and source</summary><div id="provinces-table" class="table-wrap tall"></div></details>
           <details class="no-export"><summary>Notes on this figure</summary><ul id="provinces-details" class="notes"></ul></details>
         </figure>
 

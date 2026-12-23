@@ -22,7 +22,7 @@ Live site: https://cshearer1977.github.io/Coal-Power-Pulse/
 1. **World growth by country**: all electricity, wind and solar, and coal.
 2. **Growth in demand** in the world or one country, beside the change in each source and net imports.
 3. **Growth in wind and solar compared with growth in demand**, or all clean power, by country.
-4. **Coal power in China's provinces**, beside wind and solar and all electricity.
+4. **China's provinces** as a tile map: the change in coal power, or the generation mix.
 5. **Demand growth in India's five grid regions**, beside growth in wind and solar, from Grid-India data.
 
 The explorer shows generation (TWh), share of generation (%) or lifecycle emissions (MtCO₂e). The address bar records the selection, so a view can be shared as a link.
