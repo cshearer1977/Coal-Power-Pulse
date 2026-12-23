@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
+import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, fuelShift, beforeAndAfter, compareShifts, whatRoseMost, LOWER, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
 import { FUELS, checkRows, findIncomplete, packRows } from "../scripts/ember.mjs";
 
 const months = ["2019", "2020"].flatMap((y) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`));
@@ -55,6 +55,34 @@ test("countries without every month are excluded from the common comparison", ()
   assert.deepEqual(result.excluded.map((a) => a.name), ["B"]);
 });
 
+test("fuel changes add up to the change in total, over the country's own months", () => {
+  const a = area("A", fill(10, 14, 5), fill(30, 31, 5));
+  a.generation.Gas = fill(15, 9, 5);
+  const shift = fuelShift(a, 12);
+  assert.equal(shift.to, 16);
+  assert.equal(shift.fuels.Gas.change, -30);
+  assert.equal(shift.fuels.Coal.change, 20);
+  assert.equal(shift.fuels.Other.change, 15);
+  assert.equal(Object.values(shift.fuels).reduce((sum, f) => sum + f.change, 0), shift.total.change);
+  assert.equal(whatRoseMost(shift), "Coal");
+  const weaker = area("C", fill(10, 11, 5), fill(30, 26, 5));
+  weaker.generation.Gas = fill(15, 9, 5);
+  assert.equal(whatRoseMost(fuelShift(weaker, 12)), LOWER);
+  assert.equal(fuelShift(area("B", fill(1, 1, 2), fill(2, 2, 2)), 12), null);
+});
+
+test("before and after averages use only months with a year-earlier figure", () => {
+  const long = ["2018", "2019", "2020"].flatMap(() => Array(12).fill(0)).map((_, i) => (i < 12 ? 10 : i < 24 ? 11 : i < 27 ? 14 : null));
+  const a = area("A", long, long.map((v) => (v === null ? null : v + 5)));
+  const result = beforeAndAfter(a, "Coal", 24);
+  assert.equal(result.before, 1);
+  assert.equal(result.since, 3);
+  assert.equal(result.months.length, 15);
+  long[25] = null;
+  a.generation[TOTAL][25] = null;
+  assert.equal(beforeAndAfter(a, "Coal", 24).since, 3);
+});
+
 test("a fuel absent from a reported month packs as zero; an unreported month as null", () => {
   const row = (source, month, generation) => ({ area: "A", isRegion: false, month, source, generation, generationYoy: null, emissions: 0 });
   const packed = packRows([row("Coal", "2019-01", 1), row("Gas", "2019-01", 9), row(TOTAL, "2019-01", 10), row("Gas", "2019-03", 9), row(TOTAL, "2019-03", 9)]);
@@ -84,4 +112,11 @@ test("published data: fuels sum to totals and the default window is usable", asy
     });
   }
   assert.ok(compareAreas(data, TOTAL, "generation", defaultThrough(data)).rows.length > 30);
+});
+
+test("published data: every country's fuel changes add up", async () => {
+  const data = indexData(JSON.parse(await readFile(new URL("../data/ember-monthly.json", import.meta.url), "utf8")));
+  const { rows, world } = compareShifts(data, data.position.get("2026-03"));
+  assert.ok(rows.length > 30 && world);
+  for (const r of rows) assert.ok(Math.abs(Object.values(r.fuels).reduce((s, f) => s + f.change, 0) - r.total.change) < 1e-6, r.area.name);
 });

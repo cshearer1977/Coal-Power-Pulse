@@ -138,3 +138,59 @@ export const defaultThrough = (data) => {
   }
   return best.index;
 };
+
+/* ---------- what changed alongside gas ---------- */
+
+export const SHIFT_FUELS = ["Gas", "Coal", "Wind and solar", "Hydro", "Nuclear", "Other"];
+export const MIN_SHIFT_MONTHS = 3;
+
+// Change in every fuel from a start month to an area's latest month, against
+// the same months a year earlier. Never longer than 12 months, so the two
+// periods cannot overlap. Changes over all fuels add up to the total's.
+export const fuelShift = (area, from) => {
+  const to = Math.min(lastReported(area), from + 11);
+  if (to - from + 1 < MIN_SHIFT_MONTHS || !hasMonths(area, from, to) || !hasMonths(area, from - 12, to - 12)) return null;
+  const total = comparePeriod(area, TOTAL, "generation", from, to);
+  const fuels = {};
+  const rest = { current: total.current, previous: total.previous };
+  for (const fuel of SHIFT_FUELS.slice(0, -1)) {
+    fuels[fuel] = comparePeriod(area, fuel, "generation", from, to);
+    rest.current -= fuels[fuel].current;
+    rest.previous -= fuels[fuel].previous;
+  }
+  fuels.Other = compare(rest.current, rest.previous, "generation");
+  for (const result of Object.values(fuels)) {
+    result.share = (result.current / total.current) * 100;
+    result.previousShare = (result.previous / total.previous) * 100;
+    result.shareChange = result.share - result.previousShare;
+  }
+  return { area, from, to, total, fuels };
+};
+
+// Every country that generates power from gas, each to its own latest month.
+export const compareShifts = (data, from) => {
+  const users = countriesOf(data).filter((area) => reports(area, "Gas"));
+  const rows = users.map((area) => fuelShift(area, from)).filter((row) => row && row.fuels.Gas.previous >= MIN_BASE);
+  return { rows, excluded: users.filter((area) => !fuelShift(area, from)), world: fuelShift(data.byName.get("World"), from) };
+};
+
+// Where gas fell: the source that rose most, or "Lower generation" when total
+// generation fell by at least half as much as gas did.
+export const LOWER = "Lower generation";
+export const whatRoseMost = ({ fuels, total }) => {
+  if (total.change <= fuels.Gas.change / 2) return LOWER;
+  const [top] = SHIFT_FUELS.filter((fuel) => fuel !== "Gas").sort((a, b) => fuels[b].change - fuels[a].change);
+  return fuels[top].change > 0 ? top : LOWER;
+};
+
+// Year-on-year change in each month, for the 12 months before a start month and
+// every month since, with the average of each side.
+export const beforeAndAfter = (area, source, from) => {
+  const months = [];
+  for (let i = from - 12; i <= Math.min(lastReported(area), from + 11); i += 1) months.push({ index: i, ...compareMonth(area, source, "generation", i) });
+  const average = (rows) => {
+    const values = rows.map((row) => row.change).filter(isNumber);
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  };
+  return { months, before: average(months.filter((m) => m.index < from)), since: average(months.filter((m) => m.index >= from)) };
+};

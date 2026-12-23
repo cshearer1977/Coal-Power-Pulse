@@ -254,3 +254,148 @@ export const smallLines = (container, { series, format, label }) => {
   );
   for (const s of series) root.append(svg("path", { d: linePath(s.values, x, y), fill: "none", stroke: s.color, "stroke-width": s.emphasis ? 2 : 1, "stroke-linejoin": "round" }));
 };
+
+// One row per country, in groups: stacked changes either side of zero, with a
+// ring for the net change. Parts are drawn outward from zero in the order given.
+// groups: [{ heading, rows: [{ name, detail, figure, parts: [{ value, color }], net, id }] }]
+export const shiftBars = (container, { groups, figureTitle, format, label, tooltipFor, onPick }) => {
+  const width = Math.max(280, container.clientWidth);
+  const narrow = width < 560;
+  const [rowHeight, headingHeight, head] = [narrow ? 58 : 34, 40, 30];
+  const rows = groups.flatMap((group) => group.rows);
+  const { root, height } = frame(container, head + rows.length * rowHeight + groups.length * headingHeight + 4, label);
+  const totals = rows.flatMap((row) => [
+    row.parts.reduce((sum, p) => sum + Math.min(0, p.value), 0),
+    row.parts.reduce((sum, p) => sum + Math.max(0, p.value), 0),
+  ]);
+  const ticks = niceTicks(Math.min(0, ...totals), Math.max(0, ...totals), narrow ? 4 : 6);
+  const [left, right] = [narrow ? 18 : 290, width - 18];
+  const x = (v) => left + ((v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (right - left);
+  for (const tick of ticks) {
+    root.append(
+      svg("line", { class: "grid", x1: x(tick), x2: x(tick), y1: head - 6, y2: height }),
+      svg("text", { x: x(tick), y: 16, "text-anchor": "middle" }, format(tick))
+    );
+  }
+  root.append(svg("line", { class: "zero", x1: x(0), x2: x(0), y1: head - 6, y2: height }));
+  if (!narrow) root.append(svg("text", { class: "strong", x: 0, y: 16 }, "Country"), svg("text", { class: "strong", x: 262, y: 16, "text-anchor": "end" }, figureTitle));
+  let top = head;
+  for (const { heading, rows: members } of groups) {
+    root.append(
+      svg("rect", { x: 0, y: top + 6, width, height: headingHeight - 10, fill: "#F2F2EB" }),
+      svg("text", { class: "strong", x: 8, y: top + 26 }, heading)
+    );
+    top += headingHeight;
+    for (const row of members) {
+      const bar = narrow ? top + 26 : top + 6;
+      const group = svg("g", { style: "cursor:pointer" });
+      group.append(
+        svg("rect", { x: 0, y: top, width, height: rowHeight, fill: "transparent" }),
+        svg("text", { class: "halo", x: 0, y: narrow ? top + 18 : top + 23 }, `${row.name} (${row.detail})`),
+        svg("text", { class: "strong halo", x: narrow ? width : 262, y: narrow ? top + 18 : top + 23, "text-anchor": "end" }, narrow ? `${row.figure} TWh` : row.figure)
+      );
+      let [down, up] = [0, 0];
+      for (const part of row.parts) {
+        const start = part.value < 0 ? down : up;
+        const end = start + part.value;
+        if (part.value < 0) down = end;
+        else up = end;
+        const size = Math.abs(x(end) - x(start));
+        if (size > 0.2) group.append(svg("rect", { x: Math.min(x(start), x(end)), y: bar, width: size, height: 22, fill: part.color, stroke: "#FFFFFF", "stroke-width": 0.75 }));
+      }
+      group.append(
+        svg("line", { class: "zero", x1: x(0), x2: x(0), y1: bar, y2: bar + 22 }),
+        svg("circle", { cx: x(row.net), cy: bar + 11, r: 5, fill: "#FFFFFF", stroke: "#3A4A50", "stroke-width": 2 })
+      );
+      group.addEventListener("pointermove", (event) => showTooltip(tooltipFor(row.id), event.clientX, event.clientY));
+      group.addEventListener("pointerleave", hideTooltip);
+      group.addEventListener("click", () => onPick(row.id));
+      root.append(group);
+      top += rowHeight;
+    }
+  }
+};
+
+// points: [{ name, x, y, strong }]. Both axes share one scale, and the dashed
+// line marks where y rises by exactly what x loses.
+export const scatter = (container, { points, ticksX, ticksY, color, xTitle, format, label, tooltipFor, onPick }) => {
+  const { root, width, height } = frame(container, 400, label);
+  const [left, right, top, bottom] = [46, width - 16, 12, height - 54];
+  const x = (v) => left + ((v - ticksX[0]) / (ticksX.at(-1) - ticksX[0])) * (right - left);
+  const y = (v) => bottom - ((v - ticksY[0]) / (ticksY.at(-1) - ticksY[0])) * (bottom - top);
+  for (const tick of ticksY) root.append(svg("line", { class: tick === 0 ? "zero" : "grid", x1: left, x2: right, y1: y(tick), y2: y(tick) }), svg("text", { x: left - 8, y: y(tick) + 5, "text-anchor": "end" }, format(tick)));
+  for (const tick of ticksX) root.append(svg("line", { class: tick === 0 ? "zero" : "grid", x1: x(tick), x2: x(tick), y1: top, y2: bottom }), svg("text", { x: x(tick), y: bottom + 22, "text-anchor": "middle" }, format(tick)));
+  root.append(svg("text", { class: "strong", x: (left + right) / 2, y: height - 8, "text-anchor": "middle" }, xTitle));
+  const reach = Math.min(-ticksX[0], ticksY.at(-1));
+  root.append(svg("line", { x1: x(-reach), y1: y(reach), x2: x(0), y2: y(0), stroke: "#6E8C91", "stroke-width": 1.5, "stroke-dasharray": "5 4" }));
+
+  const order = points.map((point, i) => ({ ...point, i })).sort((a, b) => a.strong - b.strong);
+  for (const p of order) {
+    const group = svg("g", { style: "cursor:pointer" });
+    group.append(
+      svg("circle", { cx: x(p.x), cy: y(p.y), r: 11, fill: "transparent" }),
+      svg("circle", { cx: x(p.x), cy: y(p.y), r: 5, fill: p.strong ? color : "#BECCCF", stroke: "#FFFFFF", "stroke-width": 1 })
+    );
+    group.addEventListener("pointermove", (event) => showTooltip(tooltipFor(p.i), event.clientX, event.clientY));
+    group.addEventListener("pointerleave", hideTooltip);
+    group.addEventListener("click", () => onPick(p.i));
+    root.append(group);
+  }
+
+  // Name points from the outside in, wherever a label fits without touching
+  // another label or point. The rest are named on hover and in the CSV.
+  const taken = points.map((p) => ({ l: x(p.x) - 5, r: x(p.x) + 5, t: y(p.y) - 5, b: y(p.y) + 5 }));
+  const hits = (box) => taken.some((o) => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t);
+  const distance = (p) => Math.hypot(p.x, p.y);
+  for (const p of [...points].filter((q) => q.strong || (distance(q) > 5 && Math.abs(q.y) > 1)).sort((a, b) => b.strong - a.strong || distance(b) - distance(a))) {
+    const [cx, cy, w] = [x(p.x), y(p.y), textWidth(p.name)];
+    for (const [anchor, dx, dy] of [["start", 9, 5], ["end", -9, 5], ["middle", 0, -10], ["middle", 0, 21]]) {
+      const l = anchor === "start" ? cx + dx : anchor === "end" ? cx + dx - w : cx - w / 2;
+      const box = { l, r: l + w, t: cy + dy - 13, b: cy + dy + 3 };
+      if (box.l < left || box.r > right + 6 || box.t < top || box.b > bottom || hits(box)) continue;
+      taken.push(box);
+      root.append(svg("text", { class: "halo", x: cx + dx, y: cy + dy, "text-anchor": anchor, "pointer-events": "none" }, p.name));
+      break;
+    }
+  }
+};
+
+// One bar a month either side of a dividing line, pale before it and solid
+// after, with each side's average. bars: [value or null]
+export const beforeAfterBars = (container, { bars, split, averages, ticks, labels, marker, color, format, label, tooltipFor }) => {
+  const { root, width, height } = frame(container, labels ? 178 : 150, label);
+  const left = Math.max(...ticks.map((t) => textWidth(format(t)))) + 14;
+  const [right, top, bottom] = [width, marker ? 26 : 10, labels ? height - 30 : height - 4];
+  const slot = (right - left) / bars.length;
+  const x = (i) => left + slot * (i + 0.5);
+  const y = (v) => bottom - ((v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (bottom - top);
+  drawYAxis(root, ticks, y, left, right, format, true);
+  const rects = bars.map((value, i) => {
+    const v = value ?? 0;
+    const rect = svg("rect", { x: x(i) - slot * 0.38, width: slot * 0.76, y: Math.min(y(v), y(0)), height: Math.abs(y(v) - y(0)), fill: color, "fill-opacity": i < split ? 0.4 : 1 });
+    root.append(rect);
+    return rect;
+  });
+  const middle = left + slot * split;
+  root.append(svg("line", { x1: middle, x2: middle, y1: marker ? 4 : top, y2: bottom, stroke: "#3A4A50", "stroke-width": 1 }));
+  if (marker) root.append(svg("text", { class: "strong halo", x: middle + 6, y: 15 }, marker));
+  for (const [value, from, to] of [[averages[0], left, middle - 2], [averages[1], middle + 2, right]]) {
+    if (value === null || to <= from) continue;
+    // Dashed over a white band, so it reads against dark bars and apart from
+    // the solid zero line.
+    for (const [stroke, size] of [["#FFFFFF", 4], ["#002430", 2]]) {
+      root.append(svg("line", { x1: from, x2: to, y1: y(value), y2: y(value), stroke, "stroke-width": size, "stroke-dasharray": size === 2 ? "7 5" : "none" }));
+    }
+  }
+  if (labels) labels.forEach((text, i) => {
+    if (width >= 560 || (i - split) % 3 === 0) root.append(svg("text", { x: x(i), y: height - 8, "text-anchor": "middle" }, text));
+  });
+  addColumns(root, {
+    count: bars.length, xAt: x, left, top, plotWidth: right - left, plotHeight: bottom - top,
+    onClear: () => rects.forEach((rect) => rect.removeAttribute("stroke")),
+    onSelect: (i, px, py) => {
+      rects.forEach((rect, j) => (i === j ? rect.setAttribute("stroke", "#3A4A50") : rect.removeAttribute("stroke")));
+      showTooltip(tooltipFor(i), px, py);
+    },
+  });
+};

@@ -32,7 +32,7 @@ export const downloadCsv = (rows, name) => save(new Blob(["\uFEFF", toCsv(rows)]
 /* ---------- figure to SVG ---------- */
 
 const ruler = document.createElement("canvas").getContext("2d");
-const SVG_STYLES = ["fill", "stroke", "stroke-width", "stroke-linejoin", "stroke-linecap", "paint-order", "opacity"];
+const SVG_STYLES = ["fill", "fill-opacity", "stroke-dasharray", "stroke", "stroke-width", "stroke-linejoin", "stroke-linecap", "paint-order", "opacity"];
 const TEXT_STYLES = ["font-family", "font-size", "font-weight", "text-anchor"];
 
 const setTextStyle = (node, style) => {

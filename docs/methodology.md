@@ -26,6 +26,17 @@ The CSV replaced the Ember API as the source in December 2026. The two held the 
 5. **Rankings use absolute change.** Percentages are not averaged across countries, and are blank when the base is below 0.05 TWh (or Mt).
 6. **2019 is a baseline.** It is used for 2020 changes and is not displayed.
 
+## Coal and gas since the Hormuz closure
+
+- **Period**: from March 2026, or the chosen month, to each country's latest month, against the same months a year earlier. A period never runs past 12 months. Countries with fewer than three comparable months are left out and named.
+- **Different end months**: late-reporting countries are kept rather than cut to a common period, because they include major LNG importers. Compare countries with that in mind.
+- **Where gas fell**: the 20 largest falls in gas in TWh, among countries that generated at least 10 TWh in the same months a year earlier. Bars are percentages of total generation a year earlier. The fuels add up to the change in total generation.
+- **Headline**: both the count and the conclusion cover every country where gas fell by at least 0.05 TWh, not only those on the chart.
+- **What rose most**: each country is grouped by the source with the largest rise in TWh. Where total generation fell by at least half as much as gas, it is grouped under lower total generation instead. The source that rose most did not necessarily replace gas: where demand is growing quickly, most of the rise is new generation.
+- **Shares**: countries where gas supplied at least 5% of generation a year earlier. A shift counts when gas lost at least 1 percentage point and the other source gained at least 1.
+- **Before and after**: each month against the same month a year earlier, for the 12 months before the start month and every month since. Averages use only months with a year-earlier figure.
+- **Not causal**: the figures show changes that happened together. Hydro, nuclear outages, demand and existing trends also move gas use.
+
 ## Limits
 
 - World and regional totals include Ember's estimates for countries that have not reported. Recent months are the least certain.

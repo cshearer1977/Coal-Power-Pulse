@@ -17,7 +17,9 @@ const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;",
 const cap = (text) => text[0].toUpperCase() + text.slice(1);
 
 let data;
-const state = { area: "World", fuel: "Coal", measure: "generation", through: 0, scope: "countries", sort: "current", descending: true, highlighted: new Set() };
+// Default start for the gas figures: the first full month of the Hormuz closure.
+const HORMUZ = "2026-03";
+const state = { from: 0, spot: "South Korea", area: "World", fuel: "Coal", measure: "generation", through: 0, scope: "countries", sort: "current", descending: true, highlighted: new Set() };
 
 /* ---------- wording and number formats ---------- */
 
@@ -109,6 +111,9 @@ const fileName = (figure) => {
     annual: [state.area, state.fuel, state.measure, "by-year", data.months[last]],
     mix: [state.area, "fuel-mix", state.measure, data.months[last]],
     monthly: [state.area, "all-fuels", state.measure, "by-month", data.months[last]],
+    shift: ["gas-fell", "what-rose", `from-${data.months[state.from]}`],
+    spot: [state.spot, "before-and-after", `from-${data.months[state.from]}`],
+    swap: ["gas-share", "coal-wind-solar", `from-${data.months[state.from]}`],
     areas: [state.scope, state.fuel, state.measure, `jan-to-${data.months[state.through]}`],
   }[figure];
   return ["power-pulse", ...parts.map(slug)].join("_");
@@ -119,7 +124,7 @@ const fileName = (figure) => {
 // Rewritten titles, subtitles and footers. Each belongs to one figure and one
 // selection, so custom wording can never appear above different data. Edits
 // last until the page is reloaded.
-const FIGURES = ["years", "change", "annual", "mix", "monthly", "areas"];
+const FIGURES = ["years", "change", "annual", "mix", "monthly", "areas", "shift", "swap", "spot"];
 const FIELDS = { title: "Title", subtitle: "Subtitle", note: "Footer" };
 const edits = new Map();
 const editKey = (figure, field) => `${fileName(figure)}/${field}`;
@@ -547,6 +552,213 @@ const renderAreas = () => {
   applyEdits();
 };
 
+/* ---------- gas since the Hormuz closure ---------- */
+
+const twh = (value) => signed(value, digitsFor(value));
+const points = (value) => `${signed(value, 1)} pts`;
+const shortMonth = (i) => monthName(i).slice(0, 3);
+const SHIFT_ROWS = 20;
+const MIN_SYSTEM = 10; // TWh over the period, below which countries are left off the chart
+const SWAP_POINTS = 1; // smallest share change, in points, that counts as a shift
+const MIN_GAS_SHARE = 5; // percent of generation, below which a shift in gas says little
+
+const shiftTip = (row) =>
+  `<strong>${escape(row.area.name)}, ${shortMonthYear(row.from)} to ${shortMonthYear(row.to)}</strong><div>Change on a year earlier, TWh</div>` +
+  M.SHIFT_FUELS.map((fuel) => tipRow(fuel, twh(row.fuels[fuel].change), FUEL_COLORS[fuel])).join("") + tipRow("Total generation", twh(row.total.change));
+
+// Comparisons stop after 12 months, so with an older start month some end
+// before a country's latest data. The wording has to say so.
+const isCapped = (areas) => areas.some((area) => M.lastReported(area) > state.from + 11);
+const periodText = (areas) => (isCapped(areas)
+  ? `Change from ${monthYear(state.from)} to ${monthYear(state.from + 11)} at the latest`
+  : `Change since ${monthYear(state.from)}`);
+const endText = (areas) => (isCapped(areas)
+  ? `each to its latest month or ${monthYear(state.from + 11)}, whichever comes first, because comparisons stop after 12 months`
+  : "each to its latest month");
+
+const leftOut = (areas) => {
+  const names = areas.map((a) => `${areaPhrase(a.name)} (${M.lastReported(a) < state.from + M.MIN_SHIFT_MONTHS - 1 ? `to ${shortMonthYear(M.lastReported(a))}` : "gaps in the data"})`);
+  return names.length ? ` Left out, with fewer than ${M.MIN_SHIFT_MONTHS} comparable months: ${names.join(", ")}.` : "";
+};
+
+const GROUP_HEADINGS = {
+  Coal: "Coal rose most",
+  "Wind and solar": "Wind and solar rose most",
+  Hydro: "Hydro rose most",
+  Nuclear: "Nuclear rose most",
+  Other: "Other sources rose most",
+  [M.LOWER]: "Mainly lower total generation",
+};
+const OUTPACED = 5; // total generation grew by this many times the fall in gas
+
+const renderReplaced = () => {
+  const { rows, excluded, world } = M.compareShifts(data, state.from);
+  const gas = (r) => r.fuels.Gas.change;
+  const relative = (r, change) => (change / r.total.previous) * 100;
+  const fell = rows.filter((r) => gas(r) <= -M.MIN_BASE).sort((a, b) => gas(a) - gas(b));
+  // Percentages of very small systems swing widely and would set the scale.
+  const eligible = fell.filter((r) => r.total.previous >= MIN_SYSTEM);
+  const shown = eligible.slice(0, SHIFT_ROWS);
+  const groups = Object.keys(GROUP_HEADINGS).map((key) => ({ key, members: shown.filter((r) => M.whatRoseMost(r) === key) })).filter((g) => g.members.length);
+
+  // The headline counts every country where gas fell, so its conclusion does
+  // too, not only the countries that fit on the chart.
+  const tally = Object.keys(GROUP_HEADINGS)
+    .map((key) => ({ key, count: fell.filter((r) => M.whatRoseMost(r) === key).length }))
+    .filter((t) => t.count)
+    .sort((a, b) => b.count - a.count);
+  const [largest] = tally;
+  const conclusion = fell.length < 3 ? "" : largest.count <= fell.length / 2 ? ", and no single source replaced it" : largest.key === M.LOWER ? ", mostly with lower total generation" : `, and ${largest.key.toLowerCase()} rose most in most of them`;
+  setText("shift-title", `Gas generation fell in ${fell.length} of ${rows.length} countries${conclusion}`);
+  const pct = world?.fuels.Gas.pct;
+  setText("shift-subtitle", `${periodText(rows.map((r) => r.area))} from the same months a year earlier, as a percent of each country’s total generation, grouped by what rose most.${pct == null ? "" : ` World gas generation ${Math.abs(pct) < 0.05 ? "was unchanged" : `${pct > 0 ? "rose" : "fell"} ${number(pct, 1)}%`}.`}`);
+  $("shift-legend").innerHTML = M.SHIFT_FUELS.map((fuel) => `<span><i style="background:${FUEL_COLORS[fuel]}"></i>${fuel}</span>`).join("") +
+    '<span><svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="5" fill="#FFFFFF" stroke="#3A4A50" stroke-width="2"></circle></svg>Total generation</span>';
+  if (shown.length) {
+    const byName = new Map(shown.map((r) => [r.area.name, r]));
+    C.shiftBars($("shift-chart"), {
+      groups: groups.map(({ key, members }) => ({
+        heading: GROUP_HEADINGS[key],
+        rows: members.map((r) => ({
+          id: r.area.name, name: r.area.name, detail: `to ${shortMonth(r.to)}`, figure: twh(gas(r)), net: relative(r, r.total.change),
+          // Outward from zero: gas first among the falls, the largest rise first.
+          parts: [...M.SHIFT_FUELS].sort((a, b) => (b === "Gas") - (a === "Gas") || Math.abs(r.fuels[b].change) - Math.abs(r.fuels[a].change))
+            .map((fuel) => ({ value: relative(r, r.fuels[fuel].change), color: FUEL_COLORS[fuel] })),
+        })),
+      })),
+      figureTitle: "Gas, TWh",
+      format: (v) => `${v > 0 ? "+" : v < 0 ? MINUS : ""}${Math.abs(v)}%`, label: `Bar chart. ${$("shift-title").textContent}`,
+      tooltipFor: (id) => shiftTip(byName.get(id)), onPick: spotlight,
+    });
+  } else $("shift-chart").textContent = "Gas generation did not fall in any country with comparable data.";
+
+  const outpaced = shown.filter((r) => r.total.change >= -OUTPACED * gas(r)).map((r) => areaPhrase(r.area.name));
+  const list = outpaced.length > 1 ? `${outpaced.slice(0, -1).join(", ")} and ${outpaced.at(-1)}` : outpaced[0];
+  const pakistan = excluded.find((a) => a.name === "Pakistan");
+  const capped = isCapped(shown.map((r) => r.area));
+  // The footer travels with the download, so it holds only what a reader needs
+  // to avoid misreading the figure. Everything else goes in the notes.
+  setText("shift-note", [
+    SOURCE,
+    fell.length > shown.length
+      ? `Shows the ${shown.length} largest falls in gas among countries generating at least ${MIN_SYSTEM} TWh; the headline counts all ${fell.length}.`
+      : "",
+    capped ? `Comparisons end by ${monthYear(state.from + 11)}.` : "",
+    outpaced.length ? `In ${list}, most of the rise met growth in total generation rather than replacing gas.` : "",
+    pakistan ? `Pakistan’s data ends in ${monthYear(M.lastReported(pakistan))}.` : "",
+  ].filter(Boolean).join(" "));
+  $("shift-details").innerHTML = [
+    `Across all ${fell.length} countries where gas fell: ${tally.map((t) => `${t.key === M.LOWER ? "mainly lower total generation" : `${t.key.toLowerCase()} rose most`} in ${t.count}`).join(", ")}.`,
+    `Countries are grouped by the source with the largest rise in TWh. They are placed in the last group when total generation fell by at least half as much as gas.`,
+    `The chart covers countries that generated at least ${MIN_SYSTEM} TWh in the same months a year earlier, ${endText(shown.map((r) => r.area))}. The CSV has every country.`,
+    outpaced.length ? `Total generation grew by more than ${OUTPACED} times the fall in gas in ${list}.` : "",
+    world ? `World data runs to ${monthYear(world.to)} and includes Ember’s estimates.` : "",
+    leftOut(excluded).trim(),
+  ].filter(Boolean).map((text) => `<li>${escape(text)}</li>`).join("");
+  tables.shift = [
+    ["Country", "From", "To", "What rose most", ...M.SHIFT_FUELS.map((fuel) => `${fuel} change (TWh)`), "Total generation change (TWh)", "Gas change (%)", "Total generation a year earlier (TWh)"],
+    ...[...rows].sort((a, b) => gas(a) - gas(b)).map((r) => [
+      r.area.name, data.months[r.from], data.months[r.to], gas(r) <= -M.MIN_BASE ? M.whatRoseMost(r) : "Gas did not fall",
+      ...M.SHIFT_FUELS.map((fuel) => r.fuels[fuel].change), r.total.change, r.fuels.Gas.pct, r.total.previous,
+    ]),
+  ];
+};
+
+const renderSwap = () => {
+  const { rows } = M.compareShifts(data, state.from);
+  const users = rows.filter((r) => r.fuels.Gas.previousShare >= MIN_GAS_SHARE);
+  const swapped = (r, fuel) => r.fuels.Gas.shareChange <= -SWAP_POINTS && r.fuels[fuel].shareChange >= SWAP_POINTS;
+  const count = (fuel) => users.filter((r) => swapped(r, fuel)).length;
+  const [coal, clean] = [count("Coal"), count("Wind and solar")];
+  setText("swap-title", `Where gas lost share, wind and solar gained in ${clean} ${clean === 1 ? "country" : "countries"} and coal in ${coal}`);
+  setText("swap-subtitle", `${periodText(users.map((r) => r.area)).replace("Change", "Change in share of generation")} from the same months a year earlier, in percentage points`);
+  const gas = users.map((r) => r.fuels.Gas.shareChange);
+  const gains = users.flatMap((r) => [r.fuels.Coal.shareChange, r.fuels["Wind and solar"].shareChange]);
+  for (const [id, fuel] of [["swap-coal", "Coal"], ["swap-clean", "Wind and solar"]]) {
+    C.scatter($(id), {
+      points: users.map((r) => ({ name: r.area.name, x: r.fuels.Gas.shareChange, y: r.fuels[fuel].shareChange, strong: swapped(r, fuel) })),
+      ticksX: C.niceTicks(Math.min(0, ...gas), Math.max(0, ...gas), 5), ticksY: C.niceTicks(Math.min(0, ...gains), Math.max(0, ...gains), 6),
+      color: FUEL_COLORS[fuel], xTitle: "Change in gas’s share", format: (v) => `${v > 0 ? "+" : v < 0 ? MINUS : ""}${Math.abs(v)}`,
+      label: `Scatterplot of the change in ${fuel.toLowerCase()}’s share against the change in gas’s share`,
+      tooltipFor: (i) => {
+        const r = users[i];
+        return `<strong>${escape(r.area.name)}, ${shortMonthYear(r.from)} to ${shortMonthYear(r.to)}</strong>` +
+          ["Gas", "Coal", "Wind and solar"].map((f) => tipRow(`${f} share`, `${number(r.fuels[f].previousShare, 1)}% to ${number(r.fuels[f].share, 1)}% (${points(r.fuels[f].shareChange)})`, FUEL_COLORS[f])).join("");
+      },
+      onPick: (i) => spotlight(users[i].area.name),
+    });
+    const names = users.filter((r) => swapped(r, fuel)).sort((a, b) => b.fuels[fuel].shareChange - a.fuels[fuel].shareChange).map((r) => areaPhrase(r.area.name).replace(/^the /, ""));
+    $(`${id}-names`).innerHTML = `<strong>Gas lost share and ${fuel.toLowerCase()} gained:</strong> ${names.map(escape).join(", ") || "none"}`;
+  }
+  setText("swap-note", `${SOURCE} Colored points: gas lost at least ${SWAP_POINTS} point and the other source gained at least ${SWAP_POINTS}; a country can count in both. On the dashed line, the gain equals the loss of gas. Shows the ${users.length} countries where gas supplied at least ${MIN_GAS_SHARE}% of generation a year earlier, ${endText(users.map((r) => r.area))}.`);
+  tables.swap = [
+    ["Country", "From", "To", ...["Gas", "Coal", "Wind and solar"].flatMap((f) => [`${f} share a year earlier (%)`, `${f} share (%)`, `${f} share change (points)`])],
+    ...[...users].sort((a, b) => a.fuels.Gas.shareChange - b.fuels.Gas.shareChange).map((r) => [
+      r.area.name, data.months[r.from], data.months[r.to], ...["Gas", "Coal", "Wind and solar"].flatMap((f) => [r.fuels[f].previousShare, r.fuels[f].share, r.fuels[f].shareChange]),
+    ]),
+  ];
+};
+
+// "fell faster", "was already falling" and so on, from the monthly averages.
+const gasStory = ({ before, since }) => {
+  const start = monthYear(state.from);
+  const flat = (value) => Math.abs(value) < 0.005;
+  if (since === null || before === null) return null;
+  if (flat(since)) return `has barely changed since ${start}`;
+  if (since < 0) {
+    if (flat(before)) return `has fallen since ${start}`;
+    if (before > 0) return `has fallen since ${start}, after rising in the year before`;
+    return since < before ? `has fallen faster since ${start} than in the year before` : `was already falling before ${start}`;
+  }
+  if (flat(before)) return `has risen since ${start}`;
+  return before < 0 ? `has risen since ${start}, after falling in the year before` : `was already rising before ${start}`;
+};
+
+const renderSpot = () => {
+  const area = data.byName.get(state.spot);
+  const sources = ["Gas", "Coal", "Wind and solar"].filter((source) => M.reports(area, source));
+  const panels = sources.map((source) => ({ source, ...M.beforeAndAfter(area, source, state.from) }));
+  const months = panels[0].months.map((m) => m.index);
+  const where = inArea(area.name);
+  const story = gasStory(panels[0]);
+  setText("spot-title", story ? `Gas generation ${where} ${story}` : `Coal, gas, wind and solar generation ${where}`);
+  setText("spot-subtitle", `Change in monthly generation from the same month a year earlier, ${monthYear(months[0])}–${monthYear(months.at(-1))}, in TWh`);
+
+  const values = panels.flatMap((p) => p.months.map((m) => m.change ?? 0));
+  const ticks = C.niceTicks(Math.min(0, ...values), Math.max(0, ...values), 3);
+  const cells = panels.map((p) => {
+    const cell = document.createElement("div");
+    const average = p.before === null || p.since === null ? "" : `: <span>average ${twh(p.before)} TWh a month in the 12 months before, ${twh(p.since)} since</span>`;
+    cell.innerHTML = `<p class="panel-title">${p.source}${average}</p><div class="chart"></div>`;
+    return cell;
+  });
+  $("spot-charts").replaceChildren(...cells);
+  panels.forEach((p, n) => C.beforeAfterBars(cells[n].lastElementChild, {
+    bars: p.months.map((m) => m.change), split: 12, averages: [p.before, p.since], ticks, color: FUEL_COLORS[p.source],
+    labels: n === panels.length - 1 ? months.map((i) => shortMonth(i)) : null,
+    marker: n === 0 ? (data.months[state.from] === HORMUZ ? "Hormuz closure" : `From ${shortMonthYear(state.from)}`) : null,
+    format: (v) => `${v > 0 ? "+" : v < 0 ? MINUS : ""}${Math.abs(v).toLocaleString("en-US")}`,
+    label: `Bar chart of the monthly change in ${p.source.toLowerCase()} generation ${where}`,
+    tooltipFor: (i) => {
+      const m = p.months[i];
+      const show = (value) => (value === null ? "–" : `${number(value, digitsFor(value))} TWh`);
+      return `<strong>${p.source}, ${monthYear(m.index)}</strong>${tipRow(yearOf(m.index), show(m.current))}${tipRow(yearOf(m.index) - 1, show(m.previous))}${tipRow("Change", m.change === null ? "–" : `${twh(m.change)} TWh${m.pct === null ? "" : ` (${pctText(m.pct)})`}`)}`;
+    },
+  }));
+  setText("spot-note", `${SOURCE} Pale bars show the 12 months before ${monthYear(state.from)}, solid bars ${isCapped([area]) ? "the 12 months from then on" : "the months since"}. Dashed lines show the average for each period. All panels share one scale.${area.region ? " Figures include Ember’s estimates for countries that have not reported." : ""}`);
+  tables.spot = [
+    ["Month", ...sources.flatMap((s) => [`${s} (TWh)`, `${s} a year earlier (TWh)`, `${s} change (TWh)`])],
+    ...months.map((i, n) => [data.months[i], ...panels.flatMap((p) => [p.months[n].current, p.months[n].previous, p.months[n].change])]),
+  ];
+};
+
+const renderShift = () => {
+  renderReplaced();
+  renderSwap();
+  renderSpot();
+  applyEdits();
+};
+
 /* ---------- wiring ---------- */
 
 const renderArea = () => {
@@ -574,6 +786,7 @@ const render = () => {
   C.hideTooltip();
   renderArea();
   renderAreas();
+  renderShift();
 };
 
 // The comparison month goes in the link only when it differs from the default,
@@ -582,6 +795,8 @@ const writeHash = () => {
   const params = new URLSearchParams({ area: state.area, fuel: state.fuel, measure: state.measure });
   if (state.through !== M.defaultThrough(data)) params.set("through", data.months[state.through]);
   if (state.scope !== "countries") params.set("scope", state.scope);
+  if (state.spot !== "South Korea") params.set("country", state.spot);
+  if (data.months[state.from] !== HORMUZ) params.set("from", data.months[state.from]);
   history.replaceState(null, "", `#${params}`);
 };
 
@@ -592,8 +807,24 @@ const throughOptions = () => {
   return options(months.map((i) => [i, monthYear(i)]));
 };
 
+// Start months that leave at least three months of world data to compare.
+const lastStart = () => M.lastReported(data.byName.get("World")) - M.MIN_SHIFT_MONTHS + 1;
+const fromOptions = () => {
+  const months = new Set([...Array.from({ length: 12 }, (_, n) => lastStart() - n), data.position.get(HORMUZ), state.from]);
+  return options([...months].sort((a, b) => b - a).map((i) => [i, monthYear(i)]));
+};
+
+// Any gas user with data since the start month, so late reporters such as
+// Pakistan can be looked at even when they are too short to rank.
+const canSpotlight = (area) => M.reports(area, "Gas") && M.lastReported(area) >= state.from;
+const spotOptions = () => {
+  const names = (regions) => data.areas.filter((a) => a.region === regions && a.name !== "World" && canSpotlight(a)).map((a) => [a.name]);
+  return `${options([["World"]])}<optgroup label="Countries">${options(names(false))}</optgroup><optgroup label="Regions">${options(names(true))}</optgroup>`;
+};
+
 const choose = (changes) => {
   Object.assign(state, changes);
+  if (!canSpotlight(data.byName.get(state.spot))) state.spot = "South Korea";
   // Total generation is always 100% of itself, so it is not offered as a share.
   $("fuel").querySelector(`option[value="${M.TOTAL}"]`).disabled = state.measure === "share";
   if (state.measure === "share" && state.fuel === M.TOTAL) state.fuel = "Coal";
@@ -601,8 +832,20 @@ const choose = (changes) => {
   $("through").innerHTML = throughOptions();
   $("through").value = state.through;
   $("scope").value = state.scope;
+  $("from").innerHTML = fromOptions();
+  $("from").value = state.from;
+  $("spot").innerHTML = spotOptions();
+  $("spot").value = state.spot;
   writeHash();
   render();
+};
+const spotlight = (name) => {
+  C.hideTooltip();
+  state.spot = name;
+  $("spot").value = name;
+  writeHash();
+  renderShift();
+  $("spotlight").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 };
 const pickArea = (area) => {
   choose({ area });
@@ -612,10 +855,14 @@ const pickArea = (area) => {
 const readHash = () => {
   const params = new URLSearchParams(location.hash.slice(1));
   if (data.byName.has(params.get("area"))) state.area = params.get("area");
-  if (FUEL_COLORS[params.get("fuel")]) state.fuel = params.get("fuel");
+  if (FUEL_COLORS[params.get("fuel")] && params.get("fuel") !== "Other") state.fuel = params.get("fuel");
   if (Object.hasOwn(MEASURES, params.get("measure"))) state.measure = params.get("measure");
   const through = data.position.get(params.get("through"));
   state.through = through >= 12 ? through : M.defaultThrough(data); // needs a year earlier to compare with
+  const from = data.position.get(params.get("from"));
+  state.from = from >= 12 && from <= lastStart() ? from : data.position.get(HORMUZ);
+  const spot = data.byName.get(params.get("country"));
+  state.spot = spot && canSpotlight(spot) ? spot.name : "South Korea";
   state.scope = params.get("scope") === "regions" ? "regions" : "countries";
 };
 
@@ -646,6 +893,9 @@ const start = async () => {
   for (const key of ["area", "fuel", "measure"]) $(key).addEventListener("change", (event) => choose({ [key]: event.target.value }));
   $("through").addEventListener("change", (event) => { state.through = Number(event.target.value); writeHash(); renderAreas(); });
   $("scope").addEventListener("change", (event) => { state.scope = event.target.value; writeHash(); renderAreas(); });
+  $("from").addEventListener("change", (event) => { choose({ from: Number(event.target.value) }); });
+  $("spot").addEventListener("change", (event) => { state.spot = event.target.value; writeHash(); renderShift(); });
+  $("jump").addEventListener("click", () => $("hormuz").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   window.addEventListener("hashchange", () => { readHash(); choose({}); });
 
   $("main").hidden = false;

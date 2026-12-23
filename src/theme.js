@@ -18,6 +18,7 @@ export const FUEL_COLORS = {
   Fossil: "#7F142A",
   Clean: "#099ED8",
   "Total generation": "#016B83",
+  Other: "#6E8C91",
 };
 
 // "Pop and background": the current year in orange, the year before in teal,

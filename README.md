@@ -12,6 +12,7 @@ Live site: https://cshearer1977.github.io/Coal-Power-Pulse/
 4. **The fuel mix.** What rose and fell this year, for all nine Ember fuels.
 5. **Each fuel by month**, every year since 2020 side by side.
 6. **All countries.** The largest rises and falls over a common set of months, and a sortable table.
+7. **Coal and gas since the Hormuz closure**, from March 2026 or another start month: where gas fell and what rose most, where gas lost share to coal or to wind and solar, and one country before and after.
 
 Each view is available as generation (TWh), share of generation (%) or lifecycle emissions (MtCO₂e). The address bar records the selection, so a view can be shared as a link.
 
