@@ -24,14 +24,17 @@ The CSV replaced the Ember API as the source in December 2026. The two held the 
 3. **Countries are compared over one common period.** The default is January through the most recent month for which reporting countries made up at least 80% of world generation. Countries without every month are named below the table and left out of the ranking.
 4. **World is Ember's own figure**, not a sum of the countries shown. The 88 countries account for about 95% of world coal generation.
 5. **Rankings use absolute change.** Percentages are not averaged across countries, and are blank when the base is below 0.05 TWh (or Mt).
-6. **2019 is a baseline.** It is used for 2020 changes and is not displayed.
+6. **2019 is a baseline.** It is used for 2020 changes and is displayed only in the coal share figure.
 
 ## Coal and gas since the Hormuz closure
 
 - **Period**: from March 2026, or the chosen month, to each country's latest month, against the same months a year earlier. A period never runs past 12 months. Countries with fewer than three comparable months are left out and named.
 - **Different end months**: late-reporting countries are kept rather than cut to a common period, because they include major LNG importers. Compare countries with that in mind.
 - **Where gas fell**: the 20 largest falls in gas in TWh, among countries that generated at least 10 TWh in the same months a year earlier. Bars are percentages of total generation a year earlier. The fuels add up to the change in total generation.
-- **Headline**: both the count and the conclusion cover every country where gas fell by at least 0.05 TWh, not only those on the chart.
+- **Coal in context**: Ember's own world figures. The change is in TWh against the same months a year earlier. Coal's share is shown for the same months of every year since 2019, on bars that start at zero. "Added more than eight times as much power" compares TWh added, not growth rates.
+- **What supplied the growth**: the change in world generation by source, for the same months of each year. A source's share of growth is its change divided by the change in total generation. It can pass 100% when other sources fall, and is not shown when total generation falls. It describes what was added, not which source served which demand.
+- **Which countries the growth came from**: every row covers the same months, ending with the slowest of the areas shown. "Everyone else" is Ember's world figure less the areas named, so rises and falls within it cancel out. One country's rise can equal most of the world's net rise while other countries also rose and fell.
+- **Headline of the gas figure**: both the count and the conclusion cover every country where gas fell by at least 0.05 TWh, not only those on the chart.
 - **What rose most**: each country is grouped by the source with the largest rise in TWh. Where total generation fell by at least half as much as gas, it is grouped under lower total generation instead. The source that rose most did not necessarily replace gas: where demand is growing quickly, most of the rise is new generation.
 - **Shares**: countries where gas supplied at least 5% of generation a year earlier. A shift counts when gas lost at least 1 percentage point and the other source gained at least 1.
 - **Before and after**: each month against the same month a year earlier, for the 12 months before the start month and every month since. Averages use only months with a year-earlier figure.

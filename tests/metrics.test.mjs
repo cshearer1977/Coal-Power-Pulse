@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, fuelShift, beforeAndAfter, compareShifts, whatRoseMost, LOWER, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
+import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, fuelShift, acrossYears, growthByArea, REST, beforeAndAfter, compareShifts, whatRoseMost, LOWER, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
 import { FUELS, checkRows, findIncomplete, packRows } from "../scripts/ember.mjs";
 
 const months = ["2019", "2020"].flatMap((y) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`));
@@ -81,6 +81,19 @@ test("before and after averages use only months with a year-earlier figure", () 
   long[25] = null;
   a.generation[TOTAL][25] = null;
   assert.equal(beforeAndAfter(a, "Coal", 24).since, 3);
+});
+
+test("the same months are taken from every year", () => {
+  const rows = acrossYears(area("A", fill(10, 12, 5), fill(20, 30, 5)), 14, 16);
+  assert.deepEqual(rows.map((r) => [r.from, r.to, r.fuels.Coal, r.total, r.coalShare]), [[2, 4, 30, 60, 50], [14, 16, 36, 90, 40]]);
+});
+
+test("growth by area ends at the slowest reporter and adds up to the world", () => {
+  const data = indexData({ months, areas: [area("World", fill(30, 36, 8), fill(60, 70, 8), true), area("A", fill(10, 14, 8), fill(20, 24, 8)), area("B", fill(5, 4, 6), fill(20, 21, 6))] });
+  const { to, panels } = growthByArea(data, ["A", "B"], [TOTAL, "Coal"], 14);
+  assert.equal(to, 17);
+  assert.deepEqual(panels[1].rows.map((r) => [r.name, r.change]), [["A", 16], ["B", -4], [REST, 12]]);
+  for (const panel of panels) assert.equal(panel.rows.reduce((sum, r) => sum + r.change, 0), panel.world.change);
 });
 
 test("a fuel absent from a reported month packs as zero; an unreported month as null", () => {

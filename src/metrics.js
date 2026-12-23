@@ -194,3 +194,38 @@ export const beforeAndAfter = (area, source, from) => {
   };
   return { months, before: average(months.filter((m) => m.index < from)), since: average(months.filter((m) => m.index >= from)) };
 };
+
+// The same calendar months in every year on record, oldest first, for one area:
+// generation by source, and coal's share of the total.
+export const acrossYears = (area, from, to) => {
+  const rows = [];
+  for (let shift = Math.floor(from / 12) * 12; shift >= 0; shift -= 12) {
+    const [start, end] = [from - shift, to - shift];
+    const total = measureOver(area, TOTAL, "generation", start, end);
+    if (total === null) continue;
+    const fuels = {};
+    for (const fuel of SHIFT_FUELS.slice(0, -1)) fuels[fuel] = measureOver(area, fuel, "generation", start, end);
+    fuels.Other = total - Object.values(fuels).reduce((sum, value) => sum + value, 0);
+    rows.push({ from: start, to: end, total, fuels, coalShare: (fuels.Coal / total) * 100 });
+  }
+  return rows;
+};
+
+// Change in generation for named areas and for the rest of the world, over the
+// months that every one of them has reported. The rest is the world less the
+// areas named, so the rows always add up to the world.
+export const REST = "Everyone else";
+export const growthByArea = (data, names, sources, from) => {
+  const world = data.byName.get("World");
+  const areas = names.map((name) => data.byName.get(name));
+  const to = Math.min(from + 11, ...[world, ...areas].map(lastReported));
+  if (to < from || ![world, ...areas].every((area) => hasMonths(area, from, to) && hasMonths(area, from - 12, to - 12))) return null;
+  const panels = sources.map((source) => {
+    const total = comparePeriod(world, source, "generation", from, to);
+    const rows = areas.map((area) => ({ name: area.name, ...comparePeriod(area, source, "generation", from, to) }));
+    const sum = (key) => rows.reduce((acc, row) => acc + row[key], 0);
+    rows.push({ name: REST, ...compare(total.current - sum("current"), total.previous - sum("previous"), "generation") });
+    return { source, world: total, rows };
+  });
+  return { from, to, panels };
+};

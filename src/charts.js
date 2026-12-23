@@ -182,8 +182,8 @@ export const changeBars = (container, { bars, years, format, label, tooltipFor }
 };
 
 // rows: [{ year, toDate, rest, color, restColor }]
-export const annualBars = (container, { rows, format, valueFormat, label, tooltipFor }) => {
-  const { root, width, height } = frame(container, 340, label);
+export const annualBars = (container, { rows, format, valueFormat, label, tooltipFor, chartHeight = 340 }) => {
+  const { root, width, height } = frame(container, chartHeight, label);
   const ticks = niceTicks(0, Math.max(...rows.map((r) => r.toDate + (r.rest ?? 0))) || 1);
   const left = Math.max(...ticks.map((t) => textWidth(format(t)))) + 14;
   const [right, top, bottom] = [width, 12, height - 36];
@@ -214,16 +214,16 @@ export const divergingBars = (container, { rows, color, label, tooltipFor, onPic
   const x = (v) => start + ((v - low) / (high - low || 1)) * (end - start);
   rows.forEach((row, i) => {
     const top = i * rowHeight + 4;
-    const group = svg("g", { style: "cursor:pointer" });
+    const group = svg("g", onPick ? { style: "cursor:pointer" } : {});
     group.append(
       svg("rect", { x: 0, y: top, width, height: rowHeight, fill: "transparent" }),
       svg("text", { x: 0, y: top + 19 }, row.name),
-      svg("rect", { x: Math.min(x(0), x(row.value)), y: top + 4, width: Math.max(1, Math.abs(x(row.value) - x(0))), height: rowHeight - 8, fill: color }),
+      svg("rect", { x: Math.min(x(0), x(row.value)), y: top + 4, width: Math.max(1, Math.abs(x(row.value) - x(0))), height: rowHeight - 8, fill: row.color ?? color }),
       svg("text", { x: x(row.value) + (row.value < 0 ? -6 : 6), y: top + 19, "text-anchor": row.value < 0 ? "end" : "start" }, row.text)
     );
     group.addEventListener("pointermove", (event) => showTooltip(tooltipFor(i), event.clientX, event.clientY));
     group.addEventListener("pointerleave", hideTooltip);
-    group.addEventListener("click", () => onPick(i));
+    if (onPick) group.addEventListener("click", () => onPick(i));
     root.append(group);
   });
   root.append(svg("line", { class: "zero", x1: x(0), x2: x(0), y1: 0, y2: height }));
@@ -397,5 +397,84 @@ export const beforeAfterBars = (container, { bars, split, averages, ticks, label
       rects.forEach((rect, j) => (i === j ? rect.setAttribute("stroke", "#3A4A50") : rect.removeAttribute("stroke")));
       showTooltip(tooltipFor(i), px, py);
     },
+  });
+};
+
+// One column a year: changes stacked either side of zero in a fixed order, a
+// ring for the net change, and a row of figures beneath.
+// columns: [{ label, parts: [{ value, color }], net, figure }]
+export const stackedColumns = (container, { columns, figureTitle, format, label, tooltipFor }) => {
+  const { root, width, height } = frame(container, 440, label);
+  const totals = columns.flatMap(({ parts }) => [
+    parts.reduce((sum, p) => sum + Math.min(0, p.value), 0),
+    parts.reduce((sum, p) => sum + Math.max(0, p.value), 0),
+  ]);
+  const ticks = niceTicks(Math.min(0, ...totals), Math.max(0, ...totals), 6);
+  const left = Math.max(...ticks.map((t) => textWidth(format(t)))) + 14;
+  const [right, top, bottom] = [width, 12, height - 92];
+  const slot = (right - left) / columns.length;
+  const x = (i) => left + slot * (i + 0.5);
+  const y = (v) => bottom - ((v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (bottom - top);
+  drawYAxis(root, ticks, y, left, right, format, true);
+  const barWidth = Math.min(slot * 0.68, 76);
+  columns.forEach((column, i) => {
+    let [down, up] = [0, 0];
+    for (const part of column.parts) {
+      const start = part.value < 0 ? down : up;
+      const end = start + part.value;
+      if (part.value < 0) down = end;
+      else up = end;
+      const size = Math.abs(y(end) - y(start));
+      if (size > 0.2) root.append(svg("rect", { x: x(i) - barWidth / 2, width: barWidth, y: Math.min(y(start), y(end)), height: size, fill: part.color, stroke: "#FFFFFF", "stroke-width": 0.75 }));
+    }
+    root.append(
+      svg("circle", { cx: x(i), cy: y(column.net), r: 5, fill: "#FFFFFF", stroke: "#3A4A50", "stroke-width": 2 }),
+      svg("text", { x: x(i), y: bottom + 24, "text-anchor": "middle" }, slot < 40 ? `’${column.label.slice(2)}` : column.label),
+      svg("text", { class: "strong", x: x(i), y: height - 8, "text-anchor": "middle" }, column.figure)
+    );
+  });
+  root.append(svg("line", { class: "zero", x1: left, x2: right, y1: y(0), y2: y(0) }), svg("text", { class: "strong", x: 0, y: height - 34 }, figureTitle));
+  addColumns(root, { count: columns.length, xAt: x, left, top, plotWidth: right - left, plotHeight: bottom - top, onSelect: (i, px, py) => showTooltip(tooltipFor(i), px, py) });
+};
+
+// The same rows in several panels that share one scale: side by side where
+// there is room, stacked on a phone.
+// panels: [{ heading, total, color, values: [number] }]; names: [string]
+export const panelBars = (container, { names, panels, format, label, tooltipFor }) => {
+  const stacked = Math.max(280, container.clientWidth) < 640;
+  const [rowHeight, headHeight, gap] = [32, 54, 24];
+  const block = headHeight + names.length * rowHeight;
+  const { root, width } = frame(container, stacked ? panels.length * block + (panels.length - 1) * gap : block + 4, label);
+  const nameWidth = Math.max(...names.map(textWidth)) + 14;
+  const all = panels.flatMap((panel) => panel.values);
+  const [low, high] = [Math.min(0, ...all), Math.max(0, ...all)];
+  const valueWidth = Math.max(...all.map((v) => textWidth(format(v)))) + 8;
+  const panelWidth = stacked ? width - nameWidth : (width - nameWidth - gap * (panels.length - 1)) / panels.length;
+  const x = (v) => (low < 0 ? valueWidth : 0) + ((v - low) / (high - low || 1)) * (panelWidth - valueWidth * (low < 0 ? 2 : 1));
+
+  panels.forEach((panel, p) => {
+    const left = stacked ? nameWidth : nameWidth + p * (panelWidth + gap);
+    const top = stacked ? p * (block + gap) : 0;
+    const zero = left + x(0);
+    const start = stacked ? 0 : zero;
+    root.append(
+      svg("text", { class: "strong", x: start, y: top + 16 }, panel.heading),
+      svg("text", { x: start, y: top + 37 }, panel.total)
+    );
+    names.forEach((name, i) => {
+      const y = top + headHeight + i * rowHeight;
+      const value = panel.values[i];
+      if (stacked || p === 0) root.append(svg("text", { x: 0, y: y + 20 }, name));
+      const group = svg("g");
+      group.append(
+        svg("rect", { x: left, y, width: panelWidth, height: rowHeight, fill: "transparent" }),
+        svg("rect", { x: left + Math.min(x(0), x(value)), y: y + 5, width: Math.max(1, Math.abs(x(value) - x(0))), height: rowHeight - 10, fill: panel.color }),
+        svg("text", { x: left + x(value) + (value < 0 ? -6 : 6), y: y + 20, "text-anchor": value < 0 ? "end" : "start" }, format(value))
+      );
+      group.addEventListener("pointermove", (event) => showTooltip(tooltipFor(p, i), event.clientX, event.clientY));
+      group.addEventListener("pointerleave", hideTooltip);
+      root.append(group);
+    });
+    root.append(svg("line", { class: "zero", x1: zero, x2: zero, y1: top + headHeight - 4, y2: top + block }));
   });
 };

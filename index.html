@@ -16,86 +16,44 @@
       <h1>Power Pulse</h1>
       <p>Monthly electricity generation by country and fuel, compared with the same months in previous years.</p>
       <p id="data-status" class="small"></p>
-      <p><button type="button" id="jump" class="link">Coal and gas since the Hormuz closure ↓</button></p>
+      <p><button type="button" id="jump" class="link">Explore any country and fuel ↓</button></p>
     </header>
 
-    <form id="controls" class="controls" aria-label="Choose what to show">
-      <label>Country or region <select id="area"></select></label>
-      <label>Fuel <select id="fuel"></select></label>
-      <label>Measure <select id="measure"></select></label>
-    </form>
-
     <main id="main" hidden>
-      <p id="stale" class="notice" hidden></p>
-      <p id="absent" class="notice" hidden></p>
-
-      <figure>
-        <h2 id="years-title"></h2>
-        <p id="years-subtitle" class="subtitle"></p>
-        <dl id="stats" class="stats no-export"></dl>
-        <div id="years-legend" class="legend" role="group" aria-label="Years to highlight"></div>
-        <div id="years-chart" class="chart"></div>
-        <figcaption><p id="years-note"></p></figcaption>
-        <div class="downloads no-export" data-figure="years"></div>
-        <details class="no-export">
-          <summary>Show the monthly figures</summary>
-          <div id="years-table" class="table-wrap"></div>
-        </details>
-      </figure>
-
-      <figure>
-        <h2 id="change-title"></h2>
-        <p id="change-subtitle" class="subtitle"></p>
-        <div id="change-chart" class="chart"></div>
-        <figcaption><p id="change-note"></p></figcaption>
-        <div class="downloads no-export" data-figure="change"></div>
-      </figure>
-
-      <figure>
-        <h2 id="annual-title"></h2>
-        <p id="annual-subtitle" class="subtitle"></p>
-        <div id="annual-legend" class="legend"></div>
-        <div id="annual-chart" class="chart"></div>
-        <figcaption><p id="annual-note"></p></figcaption>
-        <div class="downloads no-export" data-figure="annual"></div>
-      </figure>
-
-      <figure>
-        <h2 id="mix-title"></h2>
-        <p id="mix-subtitle" class="subtitle"></p>
-        <div id="mix-table" class="table-wrap"></div>
-        <figcaption><p id="mix-note"></p></figcaption>
-        <div class="downloads no-export" data-figure="mix"></div>
-      </figure>
-
-      <figure>
-        <h2 id="monthly-title"></h2>
-        <p id="monthly-subtitle" class="subtitle"></p>
-        <div id="monthly-legend" class="legend"></div>
-        <div id="monthly-charts" class="multiples"></div>
-        <figcaption><p id="monthly-note"></p></figcaption>
-        <div class="downloads no-export" data-figure="monthly"></div>
-      </figure>
-
-      <figure>
-        <h2 id="areas-title"></h2>
-        <p id="areas-subtitle" class="subtitle"></p>
-        <div class="controls inline no-export">
-          <label>Compare January through <select id="through"></select></label>
-          <label>Show <select id="scope"><option value="countries">Countries</option><option value="regions">Regions</option></select></label>
-        </div>
-        <div id="areas-chart" class="chart"></div>
-        <div id="areas-table" class="table-wrap tall no-export"></div>
-        <figcaption><p id="areas-note"></p></figcaption>
-        <div class="downloads no-export" data-figure="areas"></div>
-      </figure>
-
       <section id="hormuz" class="topic" aria-labelledby="hormuz-heading">
         <p id="hormuz-heading" class="topic-heading" role="heading" aria-level="2">Coal and gas since the Hormuz closure</p>
-        <p>Shipping through the Strait of Hormuz <a href="https://oxfordenergy.org/wpcms/wp-content/uploads/2026/03/Comment-The-Iran-War-and-Disruption-to-LNG-.pdf">largely stopped at the start of March 2026</a>, disrupting most liquefied natural gas exports from Qatar. These figures show where gas generation has fallen from then on, and what rose in the same countries. They show what changed, not why. The country, fuel and measure chosen above do not affect them.</p>
+        <p>Shipping through the Strait of Hormuz <a href="https://oxfordenergy.org/wpcms/wp-content/uploads/2026/03/Comment-The-Iran-War-and-Disruption-to-LNG-.pdf">largely stopped at the start of March 2026</a>, disrupting most liquefied natural gas exports from Qatar. These figures show how coal power has changed worldwide from then on, where gas generation has fallen, and what rose in the same countries. They show what changed, not why.</p>
         <div class="controls inline">
           <label>Compare from <select id="from"></select></label>
         </div>
+
+        <figure>
+          <h2 id="context-title"></h2>
+          <p id="context-subtitle" class="subtitle"></p>
+          <p id="context-change-label" class="panel-title"></p>
+          <div id="context-change" class="chart"></div>
+          <p id="context-share-label" class="panel-title spaced"></p>
+          <div id="context-share" class="chart"></div>
+          <figcaption><p id="context-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="context"></div>
+        </figure>
+
+        <figure>
+          <h2 id="growth-title"></h2>
+          <p id="growth-subtitle" class="subtitle"></p>
+          <div id="growth-legend" class="legend"></div>
+          <div id="growth-chart" class="chart"></div>
+          <figcaption><p id="growth-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="growth"></div>
+        </figure>
+
+        <figure id="who">
+          <h2 id="who-title"></h2>
+          <p id="who-subtitle" class="subtitle"></p>
+          <div id="who-chart" class="chart"></div>
+          <figcaption><p id="who-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="who"></div>
+        </figure>
 
         <figure>
           <h2 id="shift-title"></h2>
@@ -125,6 +83,81 @@
           <div id="spot-charts"></div>
           <figcaption><p id="spot-note"></p></figcaption>
           <div class="downloads no-export" data-figure="spot"></div>
+        </figure>
+      </section>
+
+      <section id="explore" class="topic" aria-labelledby="explore-heading">
+        <p id="explore-heading" class="topic-heading" role="heading" aria-level="2">Explore by country and fuel</p>
+        <p>Choose a country or region, a fuel and a measure. Every figure in this section follows your choice and compares the same months in each year.</p>
+
+        <form id="controls" class="controls" aria-label="Choose what to show">
+          <label>Country or region <select id="area"></select></label>
+          <label>Fuel <select id="fuel"></select></label>
+          <label>Measure <select id="measure"></select></label>
+        </form>
+
+        <p id="stale" class="notice" hidden></p>
+        <p id="absent" class="notice" hidden></p>
+
+        <figure>
+          <h2 id="years-title"></h2>
+          <p id="years-subtitle" class="subtitle"></p>
+          <dl id="stats" class="stats no-export"></dl>
+          <div id="years-legend" class="legend" role="group" aria-label="Years to highlight"></div>
+          <div id="years-chart" class="chart"></div>
+          <figcaption><p id="years-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="years"></div>
+          <details class="no-export">
+            <summary>Show the monthly figures</summary>
+            <div id="years-table" class="table-wrap"></div>
+          </details>
+        </figure>
+
+        <figure>
+          <h2 id="change-title"></h2>
+          <p id="change-subtitle" class="subtitle"></p>
+          <div id="change-chart" class="chart"></div>
+          <figcaption><p id="change-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="change"></div>
+        </figure>
+
+        <figure>
+          <h2 id="annual-title"></h2>
+          <p id="annual-subtitle" class="subtitle"></p>
+          <div id="annual-legend" class="legend"></div>
+          <div id="annual-chart" class="chart"></div>
+          <figcaption><p id="annual-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="annual"></div>
+        </figure>
+
+        <figure>
+          <h2 id="mix-title"></h2>
+          <p id="mix-subtitle" class="subtitle"></p>
+          <div id="mix-table" class="table-wrap"></div>
+          <figcaption><p id="mix-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="mix"></div>
+        </figure>
+
+        <figure>
+          <h2 id="monthly-title"></h2>
+          <p id="monthly-subtitle" class="subtitle"></p>
+          <div id="monthly-legend" class="legend"></div>
+          <div id="monthly-charts" class="multiples"></div>
+          <figcaption><p id="monthly-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="monthly"></div>
+        </figure>
+
+        <figure>
+          <h2 id="areas-title"></h2>
+          <p id="areas-subtitle" class="subtitle"></p>
+          <div class="controls inline no-export">
+            <label>Compare January through <select id="through"></select></label>
+            <label>Show <select id="scope"><option value="countries">Countries</option><option value="regions">Regions</option></select></label>
+          </div>
+          <div id="areas-chart" class="chart"></div>
+          <div id="areas-table" class="table-wrap tall no-export"></div>
+          <figcaption><p id="areas-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="areas"></div>
         </figure>
       </section>
 
