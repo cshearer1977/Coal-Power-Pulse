@@ -95,7 +95,7 @@ summary { cursor: pointer; font: 600 1rem var(--body); }
 .method li { margin-bottom: 10px; max-width: 72ch; }
 
 .topic { margin-top: 88px; padding-top: 32px; border-top: 1px solid var(--text); }
-#hormuz { margin-top: 8px; }
+#explore { margin-top: 8px; }
 /* The choices stick only while the figures that follow them are on screen. */
 #controls { width: 100vw; margin: 28px calc(50% - 50vw) 0; }
 .topic > p { max-width: 72ch; }

@@ -19,7 +19,7 @@ const cap = (text) => text[0].toUpperCase() + text.slice(1);
 let data;
 // Default start for the gas figures: the first full month of the Hormuz closure.
 const HORMUZ = "2026-03";
-const state = { from: 0, spot: "South Korea", area: "World", fuel: "Coal", measure: "generation", through: 0, scope: "countries", sort: "current", descending: true, highlighted: new Set() };
+const state = { from: 0, year: 0, spot: "South Korea", area: "World", fuel: "Coal", measure: "generation", through: 0, scope: "countries", sort: "current", descending: true, highlighted: new Set() };
 
 /* ---------- wording and number formats ---------- */
 
@@ -111,6 +111,7 @@ const fileName = (figure) => {
     annual: [state.area, state.fuel, state.measure, "by-year", data.months[last]],
     mix: [state.area, "fuel-mix", state.measure, data.months[last]],
     monthly: [state.area, "all-fuels", state.measure, "by-month", data.months[last]],
+    yearly: ["world-growth-by-country", String(state.year)],
     context: ["world", "coal-in-context", `from-${data.months[state.from]}`],
     growth: ["world", "growth-by-source", `from-${data.months[state.from]}`],
     who: ["growth-by-country", `from-${data.months[state.from]}`],
@@ -127,7 +128,7 @@ const fileName = (figure) => {
 // Rewritten titles, subtitles and footers. Each belongs to one figure and one
 // selection, so custom wording can never appear above different data. Edits
 // last until the page is reloaded.
-const FIGURES = ["years", "change", "annual", "mix", "monthly", "areas", "context", "growth", "who", "shift", "swap", "spot"];
+const FIGURES = ["years", "change", "annual", "mix", "monthly", "areas", "yearly", "context", "growth", "who", "shift", "swap", "spot"];
 const FIELDS = { title: "Title", subtitle: "Subtitle", note: "Footer" };
 const edits = new Map();
 const editKey = (figure, field) => `${fileName(figure)}/${field}`;
@@ -681,13 +682,12 @@ const renderGrowth = () => {
     : now.clean >= 100 ? `Wind and solar met all of the growth in world electricity ${when}`
     : `Wind and solar met ${whole(now.clean)} of the growth in world electricity ${when}${now.coal > 0 ? `, and coal ${whole(now.coal)}` : ", while coal fell"}`);
   setText("growth-subtitle", `Change in world generation from a year earlier, ${monthName(now.row.from)}–${monthName(now.row.to)} of each year, in TWh`);
-  $("growth-legend").innerHTML = GROWTH_ORDER.map((fuel) => `<span><i style="background:${FUEL_COLORS[fuel]}"></i>${fuel}</span>`).join("") + NET_KEY;
+  $("growth-legend").innerHTML = GROWTH_ORDER.map((fuel) => `<span><i style="background:${FUEL_COLORS[fuel]}"></i>${fuel}${fuel === "Wind and solar" ? " (% = share of growth)" : ""}</span>`).join("") + NET_KEY;
   C.stackedColumns($("growth-chart"), {
     columns: years.map((y) => ({
-      label: yearLabel(y.row), net: y.total, figure: y.clean === null ? "–" : whole(y.clean),
-      parts: GROWTH_ORDER.map((fuel) => ({ value: y.changes[fuel], color: FUEL_COLORS[fuel] })),
+      label: yearLabel(y.row), net: y.total,
+      parts: GROWTH_ORDER.map((fuel) => ({ value: y.changes[fuel], color: FUEL_COLORS[fuel], text: fuel === "Wind and solar" && y.clean !== null ? whole(y.clean) : "" })),
     })),
-    figureTitle: "Wind and solar’s share of each year’s growth",
     format: (v) => `${v < 0 ? MINUS : v > 0 ? "+" : ""}${Math.abs(v).toLocaleString("en-US")}`, label: `Stacked column chart. ${$("growth-title").textContent}`,
     tooltipFor: (i) => `<strong>${periodOf(years[i].row)}</strong><div>Change on a year earlier, TWh</div>${GROWTH_ORDER.map((fuel) => tipRow(fuel, twh(years[i].changes[fuel]), FUEL_COLORS[fuel])).join("")}${tipRow("Total generation", `${twh(years[i].total)} (${pctText(years[i].growth)})`)}`,
   });
@@ -706,32 +706,35 @@ const renderGrowth = () => {
 const BIG_THREE = ["China", "United States", "India"];
 const WHO_PANELS = [[M.TOTAL, "All electricity"], ["Wind and solar", "Wind and solar"], ["Coal", "Coal"]];
 
-// Which countries the growth came from, for all electricity and by source.
-const renderWho = () => {
+// Which countries the growth came from, for all electricity and by source, over
+// the 12 months from a start month or as many as every area has reported.
+const drawWho = (key, from, when = "") => {
   const names = [...BIG_THREE, "European Union"];
-  const result = M.growthByArea(data, names, WHO_PANELS.map(([source]) => source), state.from);
-  $("who").hidden = !result;
+  const result = M.growthByArea(data, names, WHO_PANELS.map(([source]) => source), from);
+  $(key).hidden = !result;
   if (!result) return;
   const { to, panels } = result;
   const [all, , coal] = panels;
   const three = (panel, key) => panel.rows.filter((r) => BIG_THREE.includes(r.name)).reduce((sum, r) => sum + r[key], 0);
   const share = (part, whole) => (part / whole) * 100;
   const drove = share(three(all, "change"), all.world.change);
-  const india = coal.rows.find((r) => r.name === "India").change;
-  const indiaShare = share(india, coal.world.change);
+  const top = coal.rows.slice(0, -1).sort((a, b) => b.change - a.change)[0];
+  const topName = top.name === "United States" ? "the US" : areaPhrase(top.name);
+  const topShare = share(top.change, coal.world.change);
   // Shares of a net change only mean something when they fall between 0 and 100.
-  const coalClause = coal.world.change > 0 && indiaShare >= 50 && indiaShare <= 100
-    ? `, and India ${number(indiaShare, 0)}% of coal growth`
-    : india >= M.MIN_BASE && coal.rows.slice(0, -1).every((r) => r.change <= india) ? ", and India had the largest rise in coal" : "";
-  setText("who-title", all.world.change > 0 && drove > 0 && drove <= 100
-    ? `China, the US and India drove ${number(drove, 0)}% of world power growth${coalClause}`
-    : "Where world electricity generation grew and fell");
+  const clear = coal.world.change > 0 && topShare >= 50 && topShare <= 100;
+  const coalClause = clear ? `, and ${topName} ${number(topShare, 0)}% of coal growth`
+    : coal.world.change <= -M.MIN_BASE ? ", while world coal power fell"
+    : top.change >= M.MIN_BASE ? `, and ${topName} had the largest rise in coal` : "";
+  setText(`${key}-title`, all.world.change > 0 && drove > 0 && drove <= 100
+    ? `China, the US and India drove ${number(drove, 0)}% of world power growth${when}${coalClause}`
+    : `Where world electricity generation grew and fell${when}`);
 
-  const period = periodOf({ from: state.from, to });
-  const before = periodOf({ from: state.from - 12, to: to - 12 });
-  setText("who-subtitle", `Change in generation from a year earlier, ${period}, in TWh`);
-  C.panelBars($("who-chart"), {
-    names: all.rows.map((r) => r.name), format: twh, label: `Bar charts. ${$("who-title").textContent}`,
+  const period = periodOf({ from: from, to });
+  const before = periodOf({ from: from - 12, to: to - 12 });
+  setText(`${key}-subtitle`, `Change in generation from a year earlier, ${period}, in TWh`);
+  C.panelBars($(`${key}-chart`), {
+    names: all.rows.map((r) => r.name), format: twh, label: `Bar charts. ${$(`${key}-title`).textContent}`,
     panels: panels.map((panel, p) => ({ heading: WHO_PANELS[p][1], total: `World ${twh(panel.world.change)}`, color: FUEL_COLORS[panel.source], values: panel.rows.map((r) => r.change) })),
     tooltipFor: (p, i) => {
       const r = panels[p].rows[i];
@@ -739,23 +742,33 @@ const renderWho = () => {
       return `<strong>${r.name}: ${WHO_PANELS[p][1].toLowerCase()}</strong>${tipRow(period, show(r.current))}${tipRow(before, show(r.previous))}${tipRow("Change", `${twh(r.change)} TWh${r.pct === null ? "" : ` (${pctText(r.pct)})`}`)}`;
     },
   });
-  const slowest = to < Math.min(M.lastReported(data.byName.get("World")), state.from + 11)
+  const slowest = to < Math.min(M.lastReported(data.byName.get("World")), from + 11)
     ? names.filter((name) => M.lastReported(data.byName.get(name)) === to).map(areaPhrase) : [];
-  setText("who-note", [
+  setText(`${key}-note`, [
     SOURCE,
     `China, the US and India produced ${number(share(three(all, "previous"), all.world.previous), 0)}% of world electricity in the same months a year earlier.`,
-    indiaShare >= 50 && indiaShare <= 100 ? "India’s coal share is its rise divided by the world’s net rise, after falls elsewhere." : "",
+    clear ? `${cap(topName)}’s coal share is its rise divided by the world’s net rise, after falls elsewhere.` : "",
     slowest.length ? `Ends in ${monthYear(to)}, the latest month for ${slowest.join(" and ")}.` : "",
     `“${M.REST}” is the world less the rows above, and includes Ember’s estimates.`,
   ].filter(Boolean).join(" "));
-  tables.who = [
+  tables[key] = [
     ["Area", "From", "To", ...WHO_PANELS.flatMap(([, name]) => [`${name} (TWh)`, `${name} a year earlier (TWh)`, `${name} change (TWh)`, `${name} change (%)`])],
-    ...[...all.rows.map((r) => r.name), "World"].map((name) => [name, data.months[state.from], data.months[to],
+    ...[...all.rows.map((r) => r.name), "World"].map((name) => [name, data.months[from], data.months[to],
       ...panels.flatMap((panel) => {
         const r = name === "World" ? panel.world : panel.rows.find((row) => row.name === name);
         return [r.current, r.previous, r.change, r.pct];
       })]),
   ];
+};
+
+const renderWho = () => drawWho("who", state.from);
+
+// The same figure for any calendar year, each against the year before.
+const renderYearly = () => {
+  const january = data.position.get(`${state.year}-01`);
+  const end = Math.min(january + 11, ...["World", ...BIG_THREE, "European Union"].map((name) => M.lastReported(data.byName.get(name))));
+  drawWho("yearly", january, end < january + 11 ? ` so far in ${state.year}` : ` in ${state.year}`);
+  applyEdits();
 };
 
 const renderReplaced = () => {
@@ -955,7 +968,15 @@ const render = () => {
   C.hideTooltip();
   renderArea();
   renderAreas();
+  renderYearly();
   renderShift();
+};
+
+// Calendar years that can be compared with the year before, newest first. A new
+// year appears once the slowest of the areas shown has reported January.
+const yearsShown = () => {
+  const last = Math.min(...["World", ...BIG_THREE, "European Union"].map((name) => M.lastReported(data.byName.get(name))));
+  return Array.from({ length: yearOf(last) - yearOf(0) }, (_, n) => yearOf(last) - n);
 };
 
 // The comparison month goes in the link only when it differs from the default,
@@ -964,6 +985,7 @@ const writeHash = () => {
   const params = new URLSearchParams({ area: state.area, fuel: state.fuel, measure: state.measure });
   if (state.through !== M.defaultThrough(data)) params.set("through", data.months[state.through]);
   if (state.scope !== "countries") params.set("scope", state.scope);
+  if (state.year !== yearsShown()[0]) params.set("year", state.year);
   if (state.spot !== "South Korea") params.set("country", state.spot);
   if (data.months[state.from] !== HORMUZ) params.set("from", data.months[state.from]);
   history.replaceState(null, "", `#${params}`);
@@ -1001,6 +1023,8 @@ const choose = (changes) => {
   $("through").innerHTML = throughOptions();
   $("through").value = state.through;
   $("scope").value = state.scope;
+  $("year").innerHTML = options(yearsShown().map((year) => [year]));
+  $("year").value = state.year;
   $("from").innerHTML = fromOptions();
   $("from").value = state.from;
   $("spot").innerHTML = spotOptions();
@@ -1033,16 +1057,19 @@ const readHash = () => {
   const spot = data.byName.get(params.get("country"));
   state.spot = spot && canSpotlight(spot) ? spot.name : "South Korea";
   state.scope = params.get("scope") === "regions" ? "regions" : "countries";
+  const year = Number(params.get("year"));
+  state.year = yearsShown().includes(year) ? year : yearsShown()[0];
 };
 
 const options = (items) => items.map(([value, label = value]) => `<option value="${escape(value)}">${escape(label)}</option>`).join("");
 
-// A shared link that chooses something in the explorer opens there, since that
-// section comes second on the page. A reload keeps the reader's place.
-const opensExplorer = () => {
+// A shared link that only changes the Hormuz figures opens at that section,
+// since it comes second on the page. A reload keeps the reader's place.
+const linkTarget = () => {
   const params = new URLSearchParams(location.hash.slice(1));
-  const chosen = state.area !== "World" || state.fuel !== "Coal" || state.measure !== "generation" || params.has("through") || params.has("scope");
-  return chosen && !params.has("country") && !params.has("from") && performance.getEntriesByType("navigation")[0]?.type === "navigate";
+  const explorer = state.area !== "World" || state.fuel !== "Coal" || state.measure !== "generation" || ["through", "scope", "year"].some((key) => params.has(key));
+  if (explorer || performance.getEntriesByType("navigation")[0]?.type !== "navigate") return null;
+  return params.has("country") ? "spotlight" : params.has("from") ? "hormuz" : null;
 };
 
 const start = async () => {
@@ -1050,7 +1077,7 @@ const start = async () => {
   if (!response.ok) throw new Error(`Data file: ${response.status}`);
   data = M.indexData(await response.json());
   readHash();
-  const toExplorer = opensExplorer();
+  const target = linkTarget();
 
   const regions = data.areas.filter((a) => a.region && a.name !== "World");
   const countries = data.areas.filter((a) => !a.region);
@@ -1071,14 +1098,15 @@ const start = async () => {
   for (const key of ["area", "fuel", "measure"]) $(key).addEventListener("change", (event) => choose({ [key]: event.target.value }));
   $("through").addEventListener("change", (event) => { state.through = Number(event.target.value); writeHash(); renderAreas(); });
   $("scope").addEventListener("change", (event) => { state.scope = event.target.value; writeHash(); renderAreas(); });
+  $("year").addEventListener("change", (event) => { state.year = Number(event.target.value); writeHash(); renderYearly(); });
   $("from").addEventListener("change", (event) => { choose({ from: Number(event.target.value) }); });
   $("spot").addEventListener("change", (event) => { state.spot = event.target.value; writeHash(); renderShift(); });
-  $("jump").addEventListener("click", () => $("explore").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+  $("jump").addEventListener("click", () => $("hormuz").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   window.addEventListener("hashchange", () => { readHash(); choose({}); });
 
   $("main").hidden = false;
   choose({});
-  if (toExplorer) document.fonts.ready.then(() => $("explore").scrollIntoView());
+  if (target) document.fonts.ready.then(() => $(target).scrollIntoView());
   let width = $("main").clientWidth;
   new ResizeObserver(() => {
     if ($("main").clientWidth === width) return;

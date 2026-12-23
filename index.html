@@ -16,79 +16,13 @@
       <h1>Power Pulse</h1>
       <p>Monthly electricity generation by country and fuel, compared with the same months in previous years.</p>
       <p id="data-status" class="small"></p>
-      <p><button type="button" id="jump" class="link">Explore any country and fuel ↓</button></p>
+      <p><button type="button" id="jump" class="link">Coal and gas since the Hormuz closure ↓</button></p>
     </header>
 
     <main id="main" hidden>
-      <section id="hormuz" class="topic" aria-labelledby="hormuz-heading">
-        <p id="hormuz-heading" class="topic-heading" role="heading" aria-level="2">Coal and gas since the Hormuz closure</p>
-        <p>Shipping through the Strait of Hormuz <a href="https://oxfordenergy.org/wpcms/wp-content/uploads/2026/03/Comment-The-Iran-War-and-Disruption-to-LNG-.pdf">largely stopped at the start of March 2026</a>, disrupting most liquefied natural gas exports from Qatar. These figures show how coal power has changed worldwide from then on, where gas generation has fallen, and what rose in the same countries. They show what changed, not why.</p>
-        <div class="controls inline">
-          <label>Compare from <select id="from"></select></label>
-        </div>
-
-        <figure>
-          <h2 id="context-title"></h2>
-          <p id="context-subtitle" class="subtitle"></p>
-          <p id="context-change-label" class="panel-title"></p>
-          <div id="context-change" class="chart"></div>
-          <p id="context-share-label" class="panel-title spaced"></p>
-          <div id="context-share" class="chart"></div>
-          <figcaption><p id="context-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="context"></div>
-        </figure>
-
-        <figure>
-          <h2 id="growth-title"></h2>
-          <p id="growth-subtitle" class="subtitle"></p>
-          <div id="growth-legend" class="legend"></div>
-          <div id="growth-chart" class="chart"></div>
-          <figcaption><p id="growth-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="growth"></div>
-        </figure>
-
-        <figure id="who">
-          <h2 id="who-title"></h2>
-          <p id="who-subtitle" class="subtitle"></p>
-          <div id="who-chart" class="chart"></div>
-          <figcaption><p id="who-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="who"></div>
-        </figure>
-
-        <figure>
-          <h2 id="shift-title"></h2>
-          <p id="shift-subtitle" class="subtitle"></p>
-          <div id="shift-legend" class="legend"></div>
-          <div id="shift-chart" class="chart"></div>
-          <figcaption><p id="shift-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="shift"></div>
-          <details class="no-export"><summary>Notes on this figure</summary><ul id="shift-details" class="notes"></ul></details>
-        </figure>
-
-        <figure>
-          <h2 id="swap-title"></h2>
-          <p id="swap-subtitle" class="subtitle"></p>
-          <div class="pair">
-            <div><p class="panel-title">Change in coal’s share</p><div id="swap-coal" class="chart"></div><p id="swap-coal-names" class="names"></p></div>
-            <div><p class="panel-title">Change in wind and solar’s share</p><div id="swap-clean" class="chart"></div><p id="swap-clean-names" class="names"></p></div>
-          </div>
-          <figcaption><p id="swap-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="swap"></div>
-        </figure>
-
-        <figure id="spotlight">
-          <h2 id="spot-title"></h2>
-          <p id="spot-subtitle" class="subtitle"></p>
-          <div class="controls inline no-export"><label>Country or region <select id="spot"></select></label></div>
-          <div id="spot-charts"></div>
-          <figcaption><p id="spot-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="spot"></div>
-        </figure>
-      </section>
-
       <section id="explore" class="topic" aria-labelledby="explore-heading">
         <p id="explore-heading" class="topic-heading" role="heading" aria-level="2">Explore by country and fuel</p>
-        <p>Choose a country or region, a fuel and a measure. Every figure in this section follows your choice and compares the same months in each year.</p>
+        <p>Choose a country or region, a fuel and a measure. The figures follow your choice and compare the same months in each year. The last one shows where world growth came from in any calendar year.</p>
 
         <form id="controls" class="controls" aria-label="Choose what to show">
           <label>Country or region <select id="area"></select></label>
@@ -158,6 +92,81 @@
           <div id="areas-table" class="table-wrap tall no-export"></div>
           <figcaption><p id="areas-note"></p></figcaption>
           <div class="downloads no-export" data-figure="areas"></div>
+        </figure>
+
+        <figure id="yearly">
+          <h2 id="yearly-title"></h2>
+          <p id="yearly-subtitle" class="subtitle"></p>
+          <div class="controls inline no-export"><label>Year <select id="year"></select></label></div>
+          <div id="yearly-chart" class="chart"></div>
+          <figcaption><p id="yearly-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="yearly"></div>
+        </figure>
+      </section>
+
+      <section id="hormuz" class="topic" aria-labelledby="hormuz-heading">
+        <p id="hormuz-heading" class="topic-heading" role="heading" aria-level="2">Coal and gas since the Hormuz closure</p>
+        <p>Shipping through the Strait of Hormuz <a href="https://oxfordenergy.org/wpcms/wp-content/uploads/2026/03/Comment-The-Iran-War-and-Disruption-to-LNG-.pdf">largely stopped at the start of March 2026</a>, disrupting most liquefied natural gas exports from Qatar. These figures show how coal power has changed worldwide from then on, where gas generation has fallen, and what rose in the same countries. They show what changed, not why.</p>
+        <div class="controls inline">
+          <label>Compare from <select id="from"></select></label>
+        </div>
+
+        <figure>
+          <h2 id="context-title"></h2>
+          <p id="context-subtitle" class="subtitle"></p>
+          <p id="context-change-label" class="panel-title"></p>
+          <div id="context-change" class="chart"></div>
+          <p id="context-share-label" class="panel-title spaced"></p>
+          <div id="context-share" class="chart"></div>
+          <figcaption><p id="context-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="context"></div>
+        </figure>
+
+        <figure>
+          <h2 id="growth-title"></h2>
+          <p id="growth-subtitle" class="subtitle"></p>
+          <div id="growth-legend" class="legend"></div>
+          <div id="growth-chart" class="chart"></div>
+          <figcaption><p id="growth-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="growth"></div>
+        </figure>
+
+        <figure id="who">
+          <h2 id="who-title"></h2>
+          <p id="who-subtitle" class="subtitle"></p>
+          <div id="who-chart" class="chart"></div>
+          <figcaption><p id="who-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="who"></div>
+        </figure>
+
+        <figure>
+          <h2 id="shift-title"></h2>
+          <p id="shift-subtitle" class="subtitle"></p>
+          <div id="shift-legend" class="legend"></div>
+          <div id="shift-chart" class="chart"></div>
+          <figcaption><p id="shift-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="shift"></div>
+          <details class="no-export"><summary>Notes on this figure</summary><ul id="shift-details" class="notes"></ul></details>
+        </figure>
+
+        <figure>
+          <h2 id="swap-title"></h2>
+          <p id="swap-subtitle" class="subtitle"></p>
+          <div class="pair">
+            <div><p class="panel-title">Change in coal’s share</p><div id="swap-coal" class="chart"></div><p id="swap-coal-names" class="names"></p></div>
+            <div><p class="panel-title">Change in wind and solar’s share</p><div id="swap-clean" class="chart"></div><p id="swap-clean-names" class="names"></p></div>
+          </div>
+          <figcaption><p id="swap-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="swap"></div>
+        </figure>
+
+        <figure id="spotlight">
+          <h2 id="spot-title"></h2>
+          <p id="spot-subtitle" class="subtitle"></p>
+          <div class="controls inline no-export"><label>Country or region <select id="spot"></select></label></div>
+          <div id="spot-charts"></div>
+          <figcaption><p id="spot-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="spot"></div>
         </figure>
       </section>
 

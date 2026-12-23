@@ -401,17 +401,17 @@ export const beforeAfterBars = (container, { bars, split, averages, ticks, label
 };
 
 // One column a year: changes stacked either side of zero in a fixed order, a
-// ring for the net change, and a row of figures beneath.
-// columns: [{ label, parts: [{ value, color }], net, figure }]
-export const stackedColumns = (container, { columns, figureTitle, format, label, tooltipFor }) => {
-  const { root, width, height } = frame(container, 440, label);
+// ring for the net change. A part can carry a label, drawn inside it if it fits.
+// columns: [{ label, parts: [{ value, color, text }], net }]
+export const stackedColumns = (container, { columns, format, label, tooltipFor }) => {
+  const { root, width, height } = frame(container, 390, label);
   const totals = columns.flatMap(({ parts }) => [
     parts.reduce((sum, p) => sum + Math.min(0, p.value), 0),
     parts.reduce((sum, p) => sum + Math.max(0, p.value), 0),
   ]);
   const ticks = niceTicks(Math.min(0, ...totals), Math.max(0, ...totals), 6);
   const left = Math.max(...ticks.map((t) => textWidth(format(t)))) + 14;
-  const [right, top, bottom] = [width, 12, height - 92];
+  const [right, top, bottom] = [width, 12, height - 36];
   const slot = (right - left) / columns.length;
   const x = (i) => left + slot * (i + 0.5);
   const y = (v) => bottom - ((v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (bottom - top);
@@ -426,14 +426,14 @@ export const stackedColumns = (container, { columns, figureTitle, format, label,
       else up = end;
       const size = Math.abs(y(end) - y(start));
       if (size > 0.2) root.append(svg("rect", { x: x(i) - barWidth / 2, width: barWidth, y: Math.min(y(start), y(end)), height: size, fill: part.color, stroke: "#FFFFFF", "stroke-width": 0.75 }));
+      if (part.text && size > 22) root.append(svg("text", { class: "strong", x: x(i), y: (y(start) + y(end)) / 2 + 5, "text-anchor": "middle", style: "fill:#002430" }, part.text));
     }
     root.append(
       svg("circle", { cx: x(i), cy: y(column.net), r: 5, fill: "#FFFFFF", stroke: "#3A4A50", "stroke-width": 2 }),
-      svg("text", { x: x(i), y: bottom + 24, "text-anchor": "middle" }, slot < 40 ? `’${column.label.slice(2)}` : column.label),
-      svg("text", { class: "strong", x: x(i), y: height - 8, "text-anchor": "middle" }, column.figure)
+      svg("text", { x: x(i), y: bottom + 24, "text-anchor": "middle" }, slot < 40 ? `’${column.label.slice(2)}` : column.label)
     );
   });
-  root.append(svg("line", { class: "zero", x1: left, x2: right, y1: y(0), y2: y(0) }), svg("text", { class: "strong", x: 0, y: height - 34 }, figureTitle));
+  root.append(svg("line", { class: "zero", x1: left, x2: right, y1: y(0), y2: y(0) }));
   addColumns(root, { count: columns.length, xAt: x, left, top, plotWidth: right - left, plotHeight: bottom - top, onSelect: (i, px, py) => showTooltip(tooltipFor(i), px, py) });
 };
 
