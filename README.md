@@ -13,13 +13,17 @@ Live site: https://cshearer1977.github.io/Coal-Power-Pulse/
 3. **Annual totals**, split so that part-years are compared only with the same months of other years.
 4. **The fuel mix.** What rose and fell this year, for all nine Ember fuels.
 5. **Each fuel by month**, every year since 2020 side by side.
-6. **Growth in demand** in the selected country beside the change in each source and net imports, for the same months of each year.
-7. **Growth in wind and solar compared with growth in demand**, or all clean power, by country, for any year, since the Hormuz closure or since 2019.
-8. **World growth by country** for any calendar year or since the Hormuz closure: all electricity, wind and solar, and coal.
-9. **Coal power in China's provinces**, beside wind and solar and all electricity, by year or since the Hormuz closure.
-10. **All countries.** The largest rises and falls over a common set of months, and a sortable table.
+6. **All countries.** The largest rises and falls over a common set of months, and a sortable table.
 
 **Then, coal and gas since the Hormuz closure**, from March 2026 or another start month: where gas fell and what rose most, coal or any other fuel beside every other source, for the world or one country, where gas lost share to coal or to wind and solar, and one country before and after.
+
+**Last, growth in electricity demand**, with a menu for the period on each figure:
+
+1. **World growth by country**: all electricity, wind and solar, and coal.
+2. **Growth in demand** in the world or one country, beside the change in each source and net imports.
+3. **Growth in wind and solar compared with growth in demand**, or all clean power, by country.
+4. **Coal power in China's provinces**, beside wind and solar and all electricity.
+5. **Demand growth in India's five grid regions**, beside growth in wind and solar, from Grid-India data.
 
 The explorer shows generation (TWh), share of generation (%) or lifecycle emissions (MtCO₂e). The address bar records the selection, so a view can be shared as a link.
 
@@ -50,6 +54,7 @@ No API key is needed.
 | `src/export.js` | PNG, SVG and CSV downloads |
 | `src/theme.js` | GEM colors |
 | `scripts/ember.mjs` | Reads and checks Ember's release |
+| `scripts/india.mjs` | Reads and checks Grid-India's daily data |
 | `scripts/refresh-data.mjs` | Downloads the release and updates the data file |
 | `data/ember-monthly.json` | The data the page loads |
 | `docs/methodology.md` | How figures are calculated, and their limits |

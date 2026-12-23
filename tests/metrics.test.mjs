@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, fuelShift, acrossYears, growthByArea, REST, beforeAndAfter, compareShifts, whatRoseMost, LOWER, compareDemand, howFarMet, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
+import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, fuelShift, acrossYears, growthByArea, REST, beforeAndAfter, compareShifts, whatRoseMost, LOWER, compareDemand, compareRegions, howFarMet, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
 import { FUELS, checkProvinces, checkRows, findIncomplete, packProvinces, packRows } from "../scripts/ember.mjs";
+import { REGIONS, checkIndia, packIndia, parseDaily } from "../scripts/india.mjs";
 
 const months = ["2019", "2020"].flatMap((y) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`));
 const fill = (a, b, bCount = 12) => months.map((_, i) => (i < 12 ? a : i < 12 + bCount ? b : null));
@@ -157,6 +158,46 @@ test("provinces must add up to the national figure", () => {
   assert.ok(checkProvinces(rows(62).slice(2)).some((e) => e.includes("30 provinces")));
   const packed = packProvinces(rows(62), ["2019-01", "2019-02"]);
   assert.deepEqual([packed[0].name, packed.length, packed[1].generation.Coal], ["China", 32, [2, null]]);
+});
+
+test("daily grid data adds up to months, and incomplete months are dropped", () => {
+  const codes = Object.keys(REGIONS);
+  const header = ["yyyymmdd", ...codes.flatMap((c) => [`${c}: EnergyMet`, `${c}: WindGen`, `${c}: SolarGen`])].join(",");
+  const day = (date) => [date, ...codes.flatMap((c) => (c === "India" ? [500, 30, 50] : [100, ["ER", "NER"].includes(c) ? "" : 10, 10]))].join(",");
+  const days = (month, n) => Array.from({ length: n }, (_, i) => day(`${month}${String(i + 1).padStart(2, "0")}`));
+  const packed = packIndia(parseDaily([header, ...days("201901", 31), ...days("201902", 27), ...days("201903", 10)].join("\n")), ["2019-01", "2019-02", "2019-03"]);
+  assert.deepEqual(packed[0].demand, [15.5, 14, null]);
+  assert.deepEqual(packed.find((r) => r.name === "East").wind, [0, 0, null]);
+  assert.deepEqual(checkIndia(packed, []), ["Fewer than 24 complete months"]);
+  packed[1].demand[0] = 9;
+  assert.ok(checkIndia(packed, ["2019-01"])[0].startsWith("Regions sum to"));
+});
+
+test("blank wind is missing data, except where a region has none to report", () => {
+  const codes = Object.keys(REGIONS);
+  const months = Array.from({ length: 26 }, (_, i) => `${2019 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`);
+  const header = ["yyyymmdd", ...codes.flatMap((c) => [`${c}: EnergyMet`, `${c}: WindGen`, `${c}: SolarGen`])].join(",");
+  const build = (isBlank) => packIndia(parseDaily([header, ...months.flatMap((month) => Array.from({ length: new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate() }, (_, d) => [
+    `${month.replace("-", "")}${String(d + 1).padStart(2, "0")}`,
+    ...codes.flatMap((c) => (c === "India" ? [500, isBlank(c, month) ? "" : 30, 50] : [100, ["ER", "NER"].includes(c) || isBlank(c, month) ? "" : 10, 10])),
+  ].join(",")))].join("\n")), months);
+
+  assert.deepEqual(checkIndia(build(() => false), months), []);
+  // Every wind column blank in the newest month: that month is left out.
+  const latest = build((_, month) => month === "2021-02");
+  assert.deepEqual(checkIndia(latest, months), []);
+  for (const region of latest) for (const key of ["demand", "wind", "solar"]) assert.equal(region[key].at(-1), null);
+  assert.equal(compareRegions(latest, 22).to, 24);
+  // One region blank is enough. An older blank month stops the refresh.
+  assert.equal(build((c, month) => c === "WR" && month === "2021-02")[0].demand.at(-1), null);
+  assert.deepEqual(checkIndia(build((_, month) => month === "2020-06"), months), ["Incomplete data for 2020-06"]);
+  assert.ok(checkIndia(build(() => true), months).includes("Fewer than 24 complete months"));
+});
+
+test("published data: India's regions add up to India", async () => {
+  const data = indexData(JSON.parse(await readFile(new URL("../data/ember-monthly.json", import.meta.url), "utf8")));
+  const { india, rows } = compareRegions(data.india, data.position.get("2026-03"));
+  for (const key of ["demand", "wind", "solar"]) assert.ok(Math.abs(rows.reduce((sum, r) => sum + r[key].change, 0) - india[key].change) < 0.5, key);
 });
 
 test("published data: provincial coal changes add up to China's", async () => {

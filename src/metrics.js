@@ -271,3 +271,18 @@ export const compareDemand = (data, source, from, { gap = 12, whole = false } = 
     world: shift(data.byName.get("World")),
   };
 };
+
+// India's grid regions, India first: demand against wind and solar over up to
+// 12 months from a start month, compared with a year earlier.
+export const compareRegions = (regions, from) => {
+  const to = Math.min(regions[0].demand.findLastIndex(isNumber), from + 11);
+  if (to - from + 1 < MIN_SHIFT_MONTHS) return null;
+  const change = (values) => compare(sumRange(values, from, to), sumRange(values, from - 12, to - 12), "generation");
+  const rows = regions.map((region) => {
+    const [demand, wind, solar] = [change(region.demand), change(region.wind), change(region.solar)];
+    const supply = compare(wind.current + solar.current, wind.previous + solar.previous, "generation");
+    return { name: region.name, from, to, demand, wind, solar, supply };
+  });
+  if (rows.some((row) => [row.demand, row.wind, row.solar].some((part) => part.change === null))) return null;
+  return { from, to, india: rows[0], rows: rows.slice(1) };
+};

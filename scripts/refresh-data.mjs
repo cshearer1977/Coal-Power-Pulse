@@ -2,16 +2,18 @@
 // data/ember-monthly.json only when the numbers have changed.
 //
 //   node scripts/refresh-data.mjs            download from Ember
-//   node scripts/refresh-data.mjs a.csv b.csv  use local copies (world, China by province)
+//   node scripts/refresh-data.mjs a.csv b.csv c.csv  use local copies (world,
+//                                      China by province, India by region)
 
 import { readFile, writeFile } from "node:fs/promises";
 import { PROVINCES_URL, PROVINCE_COLUMNS, SOURCE_URL, checkProvinces, checkRows, findIncomplete, packProvinces, packRows, parseCsv } from "./ember.mjs";
+import { INDIA_URL, checkIndia, packIndia, parseDaily } from "./india.mjs";
 
 const OUTPUT = new URL("../data/ember-monthly.json", import.meta.url);
 
 const download = async (url) => {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`Ember download failed: ${response.status} ${response.statusText}`);
+  if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`);
   return response.text();
 };
 
@@ -24,7 +26,7 @@ const readExisting = async () => {
   }
 };
 
-const [localFile, localProvinces] = process.argv.slice(2);
+const [localFile, localProvinces, localIndia] = process.argv.slice(2);
 const rows = parseCsv(localFile ? await readFile(localFile, "utf8") : await download(SOURCE_URL));
 const { errors, stats } = checkRows(rows);
 
@@ -56,6 +58,21 @@ try {
   console.warn(`::warning::China by province was not updated. ${error.message}`);
   // Months only ever extend, so older series still line up with the new list.
   if (existing?.provinces) packed.provinces = existing.provinces;
+}
+
+// The same goes for India's grid regions.
+try {
+  const india = packIndia(parseDaily(localIndia ? await readFile(localIndia, "utf8") : await download(INDIA_URL)), packed.months);
+  const problems = checkIndia(india, packed.months);
+  if (problems.length) throw new Error(`${problems.length} problem(s), first: ${problems.slice(0, 3).join("; ")}`);
+  const newest = (regions) => regions?.[0].demand.findLastIndex((value) => value !== null) ?? -1;
+  // A month that was complete before should not disappear.
+  if (newest(india) < newest(existing?.india)) throw new Error(`Data now ends in ${packed.months[newest(india)]}, earlier than the ${packed.months[newest(existing.india)]} already published.`);
+  packed.india = india;
+  console.log(`Checked India's grid regions (through ${packed.months[newest(india)]}).`);
+} catch (error) {
+  console.warn(`::warning::India's grid regions were not updated. ${error.message}`);
+  if (existing?.india) packed.india = existing.india;
 }
 if (existing) {
   const { updated, ...previous } = existing;

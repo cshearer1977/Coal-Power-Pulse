@@ -20,7 +20,7 @@ let data;
 // Default start for the gas figures: the first full month of the Hormuz closure.
 const HORMUZ = "2026-03";
 const SINCE_HORMUZ = `since-${HORMUZ}`; // its value in the period menu and in links
-const state = { provincePeriod: 0, window: "year", demandPeriod: 0, demandSource: "Wind and solar", from: 0, year: 0, spot: "South Korea", contextArea: "World", contextFuel: "Coal", area: "World", fuel: "Coal", measure: "generation", through: 0, scope: "countries", sort: "current", descending: true, highlighted: new Set() };
+const state = { indiaPeriod: 0, growthArea: "World", provincePeriod: 0, window: "year", demandPeriod: 0, demandSource: "Wind and solar", from: 0, year: 0, spot: "South Korea", contextArea: "World", contextFuel: "Coal", area: "World", fuel: "Coal", measure: "generation", through: 0, scope: "countries", sort: "current", descending: true, highlighted: new Set() };
 
 /* ---------- wording and number formats ---------- */
 
@@ -114,8 +114,9 @@ const fileName = (figure) => {
     monthly: [state.area, "all-fuels", state.measure, "by-month", data.months[last]],
     yearly: ["world-growth-by-country", state.year === SINCE_HORMUZ ? `from-${HORMUZ}` : String(state.year)],
     context: [state.contextArea, state.contextFuel, "in-context", `from-${data.months[state.from]}`],
-    growth: [state.area, "demand-growth-by-source", $("window").value === SINCE_HORMUZ ? `from-${HORMUZ}` : `jan-to-${data.months[last]}`],
+    growth: [state.growthArea, "demand-growth-by-source", $("window").value === SINCE_HORMUZ ? `from-${HORMUZ}` : `jan-to-${data.months[M.lastReported(data.byName.get(state.growthArea))]}`],
     provinces: ["china-coal-by-province", state.provincePeriod === SINCE_HORMUZ ? `from-${HORMUZ}` : String(state.provincePeriod)],
+    india: ["india-demand-growth-by-region", state.indiaPeriod === SINCE_HORMUZ ? `from-${HORMUZ}` : String(state.indiaPeriod)],
     demand: ["demand-growth", state.demandSource, state.demandPeriod === SINCE_HORMUZ ? `from-${HORMUZ}` : String(state.demandPeriod)],
     shift: ["gas-fell", "what-rose", `from-${data.months[state.from]}`],
     spot: [state.spot, "before-and-after", `from-${data.months[state.from]}`],
@@ -130,7 +131,7 @@ const fileName = (figure) => {
 // Rewritten titles, subtitles and footers. Each belongs to one figure and one
 // selection, so custom wording can never appear above different data. Edits
 // last until the page is reloaded.
-const FIGURES = ["years", "change", "annual", "mix", "monthly", "growth", "demand", "areas", "yearly", "provinces", "context", "shift", "swap", "spot"];
+const FIGURES = ["years", "change", "annual", "mix", "monthly", "growth", "demand", "areas", "yearly", "provinces", "india", "context", "shift", "swap", "spot"];
 const FIELDS = { title: "Title", subtitle: "Subtitle", note: "Footer" };
 const edits = new Map();
 const editKey = (figure, field) => `${fileName(figure)}/${field}`;
@@ -710,11 +711,11 @@ const growthRange = (area, sinceHormuz) => {
 
 // Each year's change in demand beside the change in every source, for one area,
 // over the same months of each year.
-const renderGrowth = (area) => {
+const canShowGrowth = (area) => Boolean(growthRange(area, false));
+const renderGrowth = () => {
+  const area = data.byName.get(state.growthArea);
   const hormuz = growthRange(area, true);
   const range = (state.window === SINCE_HORMUZ && hormuz) || growthRange(area, false);
-  $("growth").hidden = !range;
-  if (!range) return;
   const sinceHormuz = range === hormuz;
   const last = M.lastReported(area);
   $("window").innerHTML = options([["year", last % 12 === 11 ? "Full year" : span(last)], [SINCE_HORMUZ, `Since ${monthYear(data.position.get(HORMUZ))} (Hormuz crisis)`]]);
@@ -774,6 +775,7 @@ const renderGrowth = (area) => {
     ["From", "To", ...all.map((name) => `${name} change (TWh)`), "Electricity demand change (TWh)", "Electricity demand change (%)", "Wind and solar change relative to demand change (%)", "Coal change relative to demand change (%)"],
     ...years.map((y) => [data.months[y.row.from], data.months[y.row.to], ...all.map((name) => y.changes[name]), y.demand, y.growth, y.clean, y.coal]),
   ];
+  applyEdits();
 };
 
 /* ---------- growth in demand by country ---------- */
@@ -845,7 +847,13 @@ const renderDemand = () => {
         tipRow("Electricity demand", `${twh(r.demand.change)} (${pctText(r.demand.pct)})`, FUEL_COLORS.Demand) + tipRow(SUPPLY[source], twh(r.supply.change), FUEL_COLORS[source]) +
         (met === null ? "" : tipRow("Relative to demand growth", met > 300 ? "over 300%" : `${signed(met, 0).replace("+", "")}%`));
     },
-    onPick: pickArea,
+    onPick: (name) => {
+      state.growthArea = name;
+      $("growth-area").value = name;
+      writeHash();
+      renderGrowth();
+      jumpTo("growth");
+    },
   });
   setText("demand-note", [
     SOURCE,
@@ -1006,6 +1014,76 @@ const renderProvinces = () => {
     ["Province", "From", "To", "Coal (TWh)", "Coal a year earlier (TWh)", "Coal change (%)", ...M.SHIFT_FUELS.map((fuel) => `${fuel} change (TWh)`), "All electricity change (TWh)", "All electricity (TWh)"],
     ...[...rows, china].map((r) => [r === china ? "China (national total)" : r.area.name, data.months[r.from], data.months[r.to], r.fuels.Coal.current, r.fuels.Coal.previous, r.fuels.Coal.pct,
       ...M.SHIFT_FUELS.map((fuel) => r.fuels[fuel].change), r.total.change, r.total.current]),
+  ];
+  applyEdits();
+};
+
+/* ---------- India's grid regions ---------- */
+
+const REGION_STATES = {
+  North: "Delhi, Haryana, Himachal Pradesh, Jammu and Kashmir, Ladakh, Punjab, Rajasthan, Uttar Pradesh, Uttarakhand and Chandigarh",
+  West: "Chhattisgarh, Goa, Gujarat, Madhya Pradesh, Maharashtra, and Dadra and Nagar Haveli and Daman and Diu",
+  South: "Andhra Pradesh, Karnataka, Kerala, Puducherry, Tamil Nadu and Telangana",
+  East: "Bihar, Jharkhand, Odisha, Sikkim and West Bengal",
+  Northeast: "Arunachal Pradesh, Assam, Manipur, Meghalaya, Mizoram, Nagaland and Tripura",
+};
+const indiaLast = () => data.india[0].demand.findLastIndex((value) => value !== null);
+const indiaYears = () => {
+  const newest = yearOf(indiaLast() - M.MIN_SHIFT_MONTHS + 1);
+  return Array.from({ length: newest - yearOf(0) }, (_, n) => newest - n);
+};
+
+const renderIndia = () => {
+  const sinceHormuz = state.indiaPeriod === SINCE_HORMUZ;
+  const from = data.india && data.position.get(sinceHormuz ? HORMUZ : `${state.indiaPeriod}-01`);
+  const result = data.india && M.compareRegions(data.india, from);
+  $("india").hidden = !result;
+  if (!result) return;
+  const { to, india } = result;
+  const rows = [...result.rows].sort((a, b) => b.demand.change - a.demand.change);
+  const last = indiaLast();
+  const when = sinceHormuz ? (last > from + 11 ? `in the 12 months from ${monthYear(from)}` : "since Hormuz")
+    : last < from + 11 ? `so far in ${state.indiaPeriod}` : `in ${state.indiaPeriod}`;
+  const ratio = (r) => (r.demand.change >= M.MIN_BASE ? (r.supply.change / r.demand.change) * 100 : null);
+  const grew = rows.filter((r) => ratio(r) !== null);
+  const kept = grew.filter((r) => M.howFarMet(r) === M.MET.all);
+  const [widest] = [...grew].sort((a, b) => (b.demand.change - b.supply.change) - (a.demand.change - a.supply.change));
+  setText("india-title", !grew.length ? `Electricity demand did not grow in any of India’s grid regions ${when}`
+    : kept.length ? `Wind and solar growth equaled or exceeded demand growth in ${kept.length} of ${grew.length} Indian grid regions with rising demand ${when}`
+    : `Wind and solar growth trailed demand growth in all ${grew.length} Indian grid regions ${grew.length === rows.length ? "" : "with rising demand "}${when}, most in the ${widest.name}`);
+  const national = ratio(india);
+  const period = periodOf({ from, to });
+  setText("india-subtitle", `Change in electricity demand and in wind and solar generation from a year earlier, ${period}, in TWh.${national === null || national < 0 ? "" : ` Nationwide, wind and solar growth ${national >= 100 ? "exceeded demand growth" : `equaled ${number(national, 0)}% of demand growth`}.`}`);
+  const colors = { demand: FUEL_COLORS.Demand, supply: FUEL_COLORS["Wind and solar"] };
+  $("india-legend").innerHTML = `<span><i style="background:${colors.demand}"></i>Electricity demand</span><span><i style="background:${colors.supply}"></i>Wind and solar (% = size relative to demand growth)</span>`;
+  const percent = (r) => (ratio(r) === null || ratio(r) < 0 ? "" : ratio(r) > 300 ? " (>300%)" : ` (${number(ratio(r), 0)}%)`);
+  C.pairedBars($("india-chart"), {
+    groups: [{ rows: rows.map((r) => ({
+      id: r.name, name: r.name,
+      bars: [{ value: r.demand.change, color: colors.demand, text: twh(r.demand.change) }, { value: r.supply.change, color: colors.supply, text: `${twh(r.supply.change)}${percent(r)}` }],
+    })) }],
+    format: (v) => `${v > 0 ? "+" : v < 0 ? MINUS : ""}${Math.abs(v)}`, label: `Bar chart. ${$("india-title").textContent}`,
+    tooltipFor: (id) => {
+      const r = rows.find((row) => row.name === id);
+      return `<strong>${r.name}, ${period}</strong><div>Change on a year earlier, TWh</div>${tipRow("Electricity demand", `${twh(r.demand.change)} (${pctText(r.demand.pct)})`, colors.demand)}${tipRow("Solar", twh(r.solar.change), FUEL_COLORS.Solar)}${tipRow("Wind", twh(r.wind.change), FUEL_COLORS.Wind)}`;
+    },
+  });
+  setText("india-note", [
+    "Source: Grid-India daily reports, compiled by Robbie Andrew.",
+    "Covers the national grid only, so totals are lower than in Ember’s data.",
+    "Wind and solar are counted where they are generated, and regions trade power.",
+    NOT_HOURLY,
+  ].join(" "));
+  $("india-details").innerHTML = [
+    ...Object.entries(REGION_STATES).map(([name, states]) => `${name}: ${states}.`),
+    "Demand is what Grid-India reports as energy met: electricity supplied through the grid, not counting shortages.",
+    "Grid-India reports about a quarter less solar for India than Ember does, and about 8% less demand. The two give similar results for wind and solar growth relative to demand growth in 2026, but can differ more in other years.",
+    "The East and Northeast report no wind generation, which is read as zero.",
+    "Regional figures come from a different source than the other figures on this page, so do not add or compare them directly.",
+  ].map((text) => `<li>${escape(text)}</li>`).join("");
+  tables.india = [
+    ["Region", "From", "To", "Demand (TWh)", "Demand a year earlier (TWh)", "Demand change (TWh)", "Demand change (%)", "Wind change (TWh)", "Solar change (TWh)", "Wind and solar change (TWh)", "Wind and solar change relative to demand change (%)"],
+    ...[...rows, india].map((r) => [r.name, data.months[from], data.months[to], r.demand.current, r.demand.previous, r.demand.change, r.demand.pct, r.wind.change, r.solar.change, r.supply.change, ratio(r)]),
   ];
   applyEdits();
 };
@@ -1198,7 +1276,6 @@ const renderArea = () => {
   } else setText("absent", `Ember’s monthly data shows no ${fuelPhrase(state.fuel)} generation for ${areaPhrase(area.name)}. Choose another fuel, or see the fuel mix below.`);
   renderMix(area, last);
   renderMonthly(area, last);
-  renderGrowth(area);
   applyEdits();
 };
 
@@ -1206,10 +1283,12 @@ const render = () => {
   C.hideTooltip();
   renderArea();
   renderAreas();
-  renderDemand();
-  renderYearly();
-  renderProvinces();
   renderShift();
+  renderYearly();
+  renderGrowth();
+  renderDemand();
+  renderProvinces();
+  renderIndia();
 };
 
 // Calendar years that can be compared with the year before, newest first. A new
@@ -1224,9 +1303,11 @@ const writeHash = () => {
   if (state.through !== M.defaultThrough(data)) params.set("through", data.months[state.through]);
   if (state.scope !== "countries") params.set("scope", state.scope);
   if (state.year !== yearsShown()[0]) params.set("year", state.year);
+  if (state.growthArea !== "World") params.set("growth", state.growthArea);
   if (state.window !== "year") params.set("months", state.window);
   if (state.demandPeriod !== demandYears()[0]) params.set("demand", state.demandPeriod);
   if (data.china && state.provincePeriod !== provinceYears()[0]) params.set("provinces", state.provincePeriod);
+  if (data.india && state.indiaPeriod !== indiaYears()[0]) params.set("india", state.indiaPeriod);
   if (state.demandSource !== "Wind and solar") params.set("supply", state.demandSource);
   if (state.spot !== "South Korea") params.set("country", state.spot);
   if (state.contextArea !== "World") params.set("context", state.contextArea);
@@ -1270,6 +1351,8 @@ const choose = (changes) => {
   $("scope").value = state.scope;
   $("year").innerHTML = options([[SINCE_HORMUZ, `Since ${monthYear(data.position.get(HORMUZ))} (Hormuz crisis)`], ...yearsShown().map((year) => [year])]);
   $("year").value = state.year;
+  $("growth-area").innerHTML = areaOptions(canShowGrowth);
+  $("growth-area").value = state.growthArea;
   const [newest, ...earlier] = demandYears();
   $("demand-period").innerHTML = options([
     [SINCE_HORMUZ, `Since ${monthYear(data.position.get(HORMUZ))} (Hormuz crisis)`],
@@ -1287,6 +1370,15 @@ const choose = (changes) => {
     ]);
     $("provinces-period").value = state.provincePeriod;
   }
+  if (data.india) {
+    const [latest, ...before] = indiaYears();
+    $("india-period").innerHTML = options([
+      [SINCE_HORMUZ, `Since ${monthYear(data.position.get(HORMUZ))} (Hormuz crisis)`],
+      [latest, indiaLast() < data.position.get(`${latest}-01`) + 11 ? `${latest} so far` : latest],
+      ...before.map((year) => [year]),
+    ]);
+    $("india-period").value = state.indiaPeriod;
+  }
   $("demand-source").innerHTML = options(Object.entries(SUPPLY));
   $("demand-source").value = state.demandSource;
   $("from").innerHTML = fromOptions();
@@ -1300,17 +1392,18 @@ const choose = (changes) => {
   writeHash();
   render();
 };
+const jumpTo = (id) => $(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 const spotlight = (name) => {
   C.hideTooltip();
   state.spot = name;
   $("spot").value = name;
   writeHash();
   renderShift();
-  $("spotlight").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  jumpTo("spotlight");
 };
 const pickArea = (area) => {
   choose({ area });
-  $("explore").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  jumpTo("explore");
 };
 
 const readHash = () => {
@@ -1330,6 +1423,8 @@ const readHash = () => {
   state.scope = params.get("scope") === "regions" ? "regions" : "countries";
   const year = Number(params.get("year"));
   state.year = params.get("year") === SINCE_HORMUZ ? SINCE_HORMUZ : yearsShown().includes(year) ? year : yearsShown()[0];
+  const grower = data.byName.get(params.get("growth"));
+  state.growthArea = grower && canShowGrowth(grower) ? grower.name : "World";
   state.window = params.get("months") === SINCE_HORMUZ ? SINCE_HORMUZ : "year";
   const demand = params.get("demand");
   state.demandPeriod = [SINCE_HORMUZ, SINCE_2019].includes(demand) ? demand : demandYears().includes(Number(demand)) ? Number(demand) : demandYears()[0];
@@ -1337,19 +1432,26 @@ const readHash = () => {
     const period = params.get("provinces");
     state.provincePeriod = period === SINCE_HORMUZ ? period : provinceYears().includes(Number(period)) ? Number(period) : provinceYears()[0];
   }
+  if (data.india) {
+    const period = params.get("india");
+    state.indiaPeriod = period === SINCE_HORMUZ ? period : indiaYears().includes(Number(period)) ? Number(period) : indiaYears()[0];
+  }
   state.demandSource = Object.hasOwn(SUPPLY, params.get("supply")) ? params.get("supply") : "Wind and solar";
 };
 
 const options = (items) => items.map(([value, label = value]) => `<option value="${escape(value)}">${escape(label)}</option>`).join("");
 
-// A shared link that only changes the Hormuz or demand figures opens there,
+// A shared link that only changes the figures below the explorer opens there,
 // since they come further down the page. A reload keeps the reader's place.
 const linkTarget = () => {
   const params = new URLSearchParams(location.hash.slice(1));
-  const explorer = state.area !== "World" || state.fuel !== "Coal" || state.measure !== "generation" || ["through", "scope", "year", "months"].some((key) => params.has(key));
+  const explorer = state.area !== "World" || state.fuel !== "Coal" || state.measure !== "generation" || ["through", "scope"].some((key) => params.has(key));
   if (explorer || performance.getEntriesByType("navigation")[0]?.type !== "navigate") return null;
+  if (params.has("india")) return "india";
   if (params.has("provinces")) return "provinces";
   if (params.has("demand") || params.has("supply")) return "demand";
+  if (params.has("growth") || params.has("months")) return "growth";
+  if (params.has("year")) return "yearly";
   return params.has("context") || params.has("source") ? "context" : params.has("country") ? "spotlight" : params.has("from") ? "hormuz" : null;
 };
 
@@ -1380,15 +1482,17 @@ const start = async () => {
   $("through").addEventListener("change", (event) => { state.through = Number(event.target.value); writeHash(); renderAreas(); });
   $("scope").addEventListener("change", (event) => { state.scope = event.target.value; writeHash(); renderAreas(); });
   $("year").addEventListener("change", (event) => { state.year = event.target.value === SINCE_HORMUZ ? SINCE_HORMUZ : Number(event.target.value); writeHash(); renderYearly(); });
-  $("window").addEventListener("change", (event) => { state.window = event.target.value; writeHash(); renderArea(); });
+  $("window").addEventListener("change", (event) => { state.window = event.target.value; writeHash(); renderGrowth(); });
+  $("growth-area").addEventListener("change", (event) => { state.growthArea = event.target.value; writeHash(); renderGrowth(); });
   $("demand-period").addEventListener("change", (event) => { const { value } = event.target; state.demandPeriod = Number(value) || value; writeHash(); renderDemand(); });
   $("provinces-period").addEventListener("change", (event) => { const { value } = event.target; state.provincePeriod = Number(value) || value; writeHash(); renderProvinces(); });
+  $("india-period").addEventListener("change", (event) => { const { value } = event.target; state.indiaPeriod = Number(value) || value; writeHash(); renderIndia(); });
   $("demand-source").addEventListener("change", (event) => { state.demandSource = event.target.value; writeHash(); renderDemand(); });
   $("from").addEventListener("change", (event) => { choose({ from: Number(event.target.value) }); });
   $("context-area").addEventListener("change", (event) => { state.contextArea = event.target.value; writeHash(); renderShift(); });
   $("context-fuel").addEventListener("change", (event) => { state.contextFuel = event.target.value; writeHash(); renderShift(); });
   $("spot").addEventListener("change", (event) => { state.spot = event.target.value; writeHash(); renderShift(); });
-  $("jump").addEventListener("click", () => $("hormuz").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+  document.querySelectorAll("[data-jump]").forEach((button) => button.addEventListener("click", () => jumpTo(button.dataset.jump)));
   window.addEventListener("hashchange", () => { readHash(); choose({}); });
 
   $("main").hidden = false;

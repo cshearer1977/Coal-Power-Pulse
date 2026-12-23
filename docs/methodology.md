@@ -28,6 +28,7 @@ The CSV replaced the Ember API as the source in December 2026. The two held the 
 
 ## Growth in electricity demand
 
+- **Which countries the growth came from**: shown by calendar year, or since March 2026. The current year runs to the latest month every area shown has reported. Every row covers the same months, ending with the slowest of the areas shown. "Everyone else" is Ember's world figure less the areas named, so rises and falls within it cancel out. One country's rise can equal most of the world's net rise while other countries also rose and fell.
 - **Demand** is Ember's figure: total generation plus net imports. It includes grid losses. The refresh checks that identity in every area and month.
 - **Trade data**: Ember lists no trade for some countries, including Japan, Australia, Brazil and Mexico, so their demand equals generation. The figure's notes name them. Four countries (Armenia, Kyrgyzstan, Singapore and Tajikistan) have trade data in only some months. Their demand is treated as missing in the other months, because comparing the two would show a change that never happened.
 - **Growth against growth**: the TWh a source added is compared with the TWh demand added over the same months. "Equaled or exceeded" describes those totals only. It does not show which plants served which demand, or that supply matched demand hour by hour or around the clock.
@@ -43,13 +44,21 @@ The CSV replaced the Ember API as the source in December 2026. The two held the 
 - **Generation, not demand**: Ember publishes no provincial demand, and provinces trade large amounts of power.
 - **Checks**: the refresh requires 31 provinces, fuels that sum to each total within 0.02 TWh, and provinces that sum to the national coal and total figures within 0.5%. If this file fails, its last good data stays and the rest of the site still updates.
 
+## Demand growth in India's grid regions
+
+- **Source**: Grid-India's daily power supply reports, compiled by Robbie Andrew in [Indian Energy and Emissions Data](https://robbieandrew.github.io/india/). Ember publishes no state or regional demand for India, and its state generation data ended in November 2025 when this was built. Grid-India reports demand by state but wind and solar only by region, so regions are the smallest areas that can be compared.
+- **Terms**: neither source states an explicit reuse license on the pages checked in December 2026. The site stores monthly totals only and credits both.
+- **Monthly totals**: daily figures added up by month. A month is used only when no more than two days are missing, which are filled with the month's daily average. If demand, wind or solar is missing in any region, the month is left out for all of them. The exception is wind in the East and Northeast, which report none.
+- **Scope**: the national grid. In 2026 Grid-India reports about 8% less demand and about a quarter less solar than Ember. For March to September 2026, wind and solar growth equaled 50% of demand growth in Grid-India's data and 49% in Ember's. The gap is wider in some years, such as 2025 (more than 200% against 155%), when demand hardly grew.
+- **Trade**: wind and solar are counted where they are generated, and regions trade power.
+- **Checks**: the refresh requires valid daily values, no duplicate days, regions that sum to India within 1%, no gaps before the latest month, and no loss of months already published. If this file fails, its last good data stays and the rest of the site still updates.
+
 ## Coal and gas since the Hormuz closure
 
 - **Period**: from March 2026, or the chosen month, to each country's latest month, against the same months a year earlier. A period never runs past 12 months. Countries with fewer than three comparable months are left out and named.
 - **Different end months**: late-reporting countries are kept rather than cut to a common period, because they include major LNG importers. Compare countries with that in mind.
 - **Where gas fell**: the 20 largest falls in gas in TWh, among countries that generated at least 10 TWh in the same months a year earlier. Bars are percentages of total generation a year earlier. The fuels add up to the change in total generation.
 - **Coal in context**: opens on world coal, using Ember's own world figures, and can show any country and any of five sources. The change is in TWh against the same months a year earlier. The share is shown for the same months of every year since 2019, on bars that start at zero. "Added more than eight times as much power" compares TWh added, not growth rates.
-- **Which countries the growth came from**: shown in the explorer by calendar year, or since March 2026. The current year runs to the latest month every area shown has reported. Every row covers the same months, ending with the slowest of the areas shown. "Everyone else" is Ember's world figure less the areas named, so rises and falls within it cancel out. One country's rise can equal most of the world's net rise while other countries also rose and fell.
 - **Headline of the gas figure**: both the count and the conclusion cover every country where gas fell by at least 0.05 TWh, not only those on the chart.
 - **What rose most**: each country is grouped by the source with the largest rise in TWh. Where total generation fell by at least half as much as gas, it is grouped under lower total generation instead. The source that rose most did not necessarily replace gas: where demand is growing quickly, most of the rise is new generation.
 - **Shares**: countries where gas supplied at least 5% of generation a year earlier. A shift counts when gas lost at least 1 percentage point and the other source gained at least 1.
