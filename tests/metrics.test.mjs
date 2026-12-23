@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, fuelShift, acrossYears, growthByArea, REST, beforeAndAfter, compareShifts, whatRoseMost, LOWER, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
+import { TOTAL, amounts, compareAreas, compareMonth, compareYearToDate, defaultThrough, fuelShift, acrossYears, growthByArea, REST, beforeAndAfter, compareShifts, whatRoseMost, LOWER, compareDemand, howFarMet, indexData, lastReported, measureOver, yearTotals } from "../src/metrics.js";
 import { FUELS, checkRows, findIncomplete, packRows } from "../scripts/ember.mjs";
 
 const months = ["2019", "2020"].flatMap((y) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`));
@@ -85,7 +85,7 @@ test("before and after averages use only months with a year-earlier figure", () 
 
 test("the same months are taken from every year", () => {
   const rows = acrossYears(area("A", fill(10, 12, 5), fill(20, 30, 5)), 14, 16);
-  assert.deepEqual(rows.map((r) => [r.from, r.to, r.fuels.Coal, r.total, r.coalShare]), [[2, 4, 30, 60, 50], [14, 16, 36, 90, 40]]);
+  assert.deepEqual(rows.map((r) => [r.from, r.to, r.fuels.Coal, r.total]), [[2, 4, 30, 60], [14, 16, 36, 90]]);
 });
 
 test("growth by area ends at the slowest reporter and adds up to the world", () => {
@@ -110,6 +110,26 @@ test("a month that omits the main fuel is treated as missing", () => {
   assert.deepEqual(packRows(rows).areas[0].generation.Solar, [1, null, null, 1]);
 });
 
+test("demand growth is compared over the same months, and grouped by how much was met", () => {
+  const make = (name, clean, demand, region = false) => ({ ...area(name, fill(1, 1, 6), fill(20, 20, 6), region), demand, generation: { Wind: clean, [TOTAL]: fill(20, 20, 6) } });
+  const data = indexData({ months, areas: [
+    make("World", fill(1, 5, 6), fill(20, 25, 6), true), make("All", fill(1, 4, 6), fill(20, 23, 6)), make("Half", fill(1, 3, 6), fill(20, 24, 6)),
+    make("Less", fill(1, 2, 6), fill(20, 24, 6)), make("None", fill(1, 2, 6), fill(20, 19, 6)), make("Gap", fill(1, 2, 6), fill(20, 21, 4)),
+  ] });
+  const { rows, excluded, world } = compareDemand(data, "Wind and solar", 12);
+  assert.deepEqual(rows.map(howFarMet), ["all", "half", "less", "none"]);
+  assert.deepEqual([rows[0].demand.change, rows[0].supply.change, world.demand.change], [18, 18, 30]);
+  assert.deepEqual(excluded.map((a) => a.name), ["Gap"]);
+  assert.equal(compareDemand(data, "Wind and solar", 12, { whole: true }).rows.length, 0);
+});
+
+test("demand is missing where trade data drops out, and equals generation where there is none", () => {
+  const row = (name, source, month, generation) => ({ area: name, isRegion: false, month, source, generation, generationYoy: null, emissions: 0 });
+  const month = (name, m, imports) => [row(name, "Coal", m, 10), row(name, TOTAL, m, 10), row(name, "Demand", m, 10 + (imports ?? 0)), ...(imports === null ? [] : [row(name, "Net imports", m, imports)])];
+  const packed = packRows([...month("A", "2019-01", -2), ...month("A", "2019-02", null), ...month("B", "2019-01", null), ...month("B", "2019-02", null)]);
+  assert.deepEqual(packed.areas.map((a) => [a.trade, a.demand]), [[true, [8, null]], [false, [10, 10]]]);
+});
+
 test("the refresh check rejects fuels that do not add up", () => {
   const rows = [{ area: "World", isRegion: true, month: "2019-01", source: "Coal", generation: 1, generationYoy: null, emissions: 1 }, { area: "World", isRegion: true, month: "2019-01", source: TOTAL, generation: 5, generationYoy: null, emissions: 1 }];
   assert.ok(checkRows(rows).errors.some((e) => e.includes("Fuels sum to")));
@@ -124,6 +144,7 @@ test("published data: fuels sum to totals and the default window is usable", asy
       if (total !== null) assert.ok(Math.abs(parts.reduce((s, p) => s + p[i], 0) - total) < 0.02, `${a.name} ${data.months[i]}`);
     });
   }
+  for (const a of data.areas) if (!a.trade) assert.deepEqual(a.demand, a.generation[TOTAL], a.name);
   assert.ok(compareAreas(data, TOTAL, "generation", defaultThrough(data)).rows.length > 30);
 });
 

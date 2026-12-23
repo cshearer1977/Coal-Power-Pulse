@@ -19,7 +19,12 @@ export const FUEL_COLORS = {
   Clean: "#099ED8",
   "Total generation": "#016B83",
   Other: "#6E8C91",
+  "Net imports": "#BECCCF",
+  Demand: "#016B83",
 };
+
+// The same hue mixed with 60% white, for earlier years beside a solid bar.
+export const pale = (hex) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.4 + 255 * 0.6).toString(16).padStart(2, "0")).join("")}`;
 
 // "Pop and background": the current year in orange, the year before in teal,
 // earlier years in grey until the reader highlights one.

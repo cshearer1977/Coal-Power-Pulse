@@ -426,7 +426,14 @@ export const stackedColumns = (container, { columns, format, label, tooltipFor }
       else up = end;
       const size = Math.abs(y(end) - y(start));
       if (size > 0.2) root.append(svg("rect", { x: x(i) - barWidth / 2, width: barWidth, y: Math.min(y(start), y(end)), height: size, fill: part.color, stroke: "#FFFFFF", "stroke-width": 0.75 }));
-      if (part.text && size > 22) root.append(svg("text", { class: "strong", x: x(i), y: (y(start) + y(end)) / 2 + 5, "text-anchor": "middle", style: "fill:#002430" }, part.text));
+      if (part.text && size > 22) {
+        // Keep the label clear of the ring: above or below it inside the bar if
+        // there is room, otherwise beside it.
+        const [ring, high, low] = [y(column.net), Math.min(y(start), y(end)) + 11, Math.max(y(start), y(end)) - 11];
+        const spots = [(high + low) / 2, high, low, ring - 17, ring + 17].filter((spot) => spot >= high && spot <= low && Math.abs(spot - ring) >= 16);
+        const beside = spots.length ? 0 : Math.min(barWidth / 2 - textWidth(part.text) / 2 - 2, textWidth(part.text) / 2 + 8);
+        root.append(svg("text", { class: "strong", x: x(i) - Math.max(0, beside), y: (spots[0] ?? (high + low) / 2) + 5, "text-anchor": "middle", style: "fill:#002430" }, part.text));
+      }
     }
     root.append(
       svg("circle", { cx: x(i), cy: y(column.net), r: 5, fill: "#FFFFFF", stroke: "#3A4A50", "stroke-width": 2 }),
@@ -477,4 +484,59 @@ export const panelBars = (container, { names, panels, format, label, tooltipFor 
     });
     root.append(svg("line", { class: "zero", x1: zero, x2: zero, y1: top + headHeight - 4, y2: top + block }));
   });
+};
+
+// Two or more bars per country, in groups, on one scale.
+// groups: [{ heading, rows: [{ id, name, detail, bars: [{ value, color, text }] }] }]
+export const pairedBars = (container, { groups, format, label, tooltipFor, onPick }) => {
+  const width = Math.max(280, container.clientWidth);
+  const narrow = width < 560;
+  const [barHeight, headingHeight, head] = [18, 40, 30];
+  const rows = groups.flatMap((group) => group.rows);
+  const barsHeight = rows[0].bars.length * (barHeight + 1);
+  const rowHeight = barsHeight + (narrow ? 34 : 12);
+  const { root, height } = frame(container, head + rows.length * rowHeight + groups.length * headingHeight + 4, label);
+  const bars = rows.flatMap((row) => row.bars);
+  const ticks = niceTicks(Math.min(0, ...bars.map((b) => b.value)), Math.max(0, ...bars.map((b) => b.value)), narrow ? 3 : 6);
+  // Room for the longest label beyond the end of any bar.
+  const room = Math.max(...bars.map((b) => textWidth(b.text))) + 10;
+  const names = narrow ? 0 : Math.max(...rows.map((row) => textWidth(`${row.name} (${row.detail})`))) + 12;
+  const [left, right] = [names + (ticks[0] < 0 ? room : 8), width - room];
+  const x = (v) => left + ((v - ticks[0]) / (ticks.at(-1) - ticks[0])) * (right - left);
+  for (const tick of ticks) {
+    root.append(
+      svg("line", { class: "grid", x1: x(tick), x2: x(tick), y1: head - 6, y2: height }),
+      svg("text", { x: x(tick), y: 16, "text-anchor": "middle" }, format(tick))
+    );
+  }
+  let top = head;
+  for (const { heading, rows: members } of groups) {
+    root.append(
+      svg("rect", { x: 0, y: top + 6, width, height: headingHeight - 10, fill: "#F2F2EB" }),
+      svg("text", { class: "strong", x: 8, y: top + 26 }, heading)
+    );
+    top += headingHeight;
+    for (const row of members) {
+      const start = narrow ? top + 26 : top + 5;
+      const group = svg("g", { style: "cursor:pointer" });
+      group.append(
+        svg("rect", { x: 0, y: top, width, height: rowHeight, fill: "transparent" }),
+        svg("text", { class: "halo", x: 0, y: narrow ? top + 19 : start + barsHeight / 2 + 5 }, `${row.name} (${row.detail})`)
+      );
+      row.bars.forEach((bar, i) => {
+        const y = start + i * (barHeight + 1);
+        const negative = bar.value < 0;
+        group.append(
+          svg("rect", { x: Math.min(x(0), x(bar.value)), y, width: Math.max(1, Math.abs(x(bar.value) - x(0))), height: barHeight, fill: bar.color }),
+          svg("text", { class: "halo", x: x(bar.value) + (negative ? -6 : 6), y: y + 14, "text-anchor": negative ? "end" : "start" }, bar.text)
+        );
+      });
+      group.append(svg("line", { class: "zero", x1: x(0), x2: x(0), y1: start - 2, y2: start + barsHeight + 1 }));
+      group.addEventListener("pointermove", (event) => showTooltip(tooltipFor(row.id), event.clientX, event.clientY));
+      group.addEventListener("pointerleave", hideTooltip);
+      group.addEventListener("click", () => onPick(row.id));
+      root.append(group);
+      top += rowHeight;
+    }
+  }
 };

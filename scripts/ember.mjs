@@ -19,6 +19,8 @@ export const FUELS = [
   "Other renewables",
 ];
 export const TOTAL = "Total generation";
+export const DEMAND = "Demand"; // total generation plus net imports
+export const TRADE = "Net imports";
 
 const COLUMNS = {
   area: "Area",
@@ -72,7 +74,7 @@ export const parseCsv = (text) => {
       return [key, index];
     })
   );
-  const wanted = new Set([...FUELS, TOTAL]);
+  const wanted = new Set([...FUELS, TOTAL, DEMAND, TRADE]);
 
   return lines
     .slice(1)
@@ -114,7 +116,7 @@ export const checkRows = (rows, today = new Date()) => {
     const key = `${row.area}|${row.source}|${row.month}`;
     if (byKey.has(key)) errors.push(`Duplicate row: ${key}`);
     byKey.set(key, row);
-    if (row.generation !== null && row.generation < 0) errors.push(`Negative generation: ${key}`);
+    if (row.source !== TRADE && row.generation !== null && row.generation < 0) errors.push(`Negative generation: ${key}`);
   }
 
   const areas = new Set(rows.map((row) => row.area));
@@ -137,13 +139,19 @@ export const checkRows = (rows, today = new Date()) => {
       if (row.generation === null || Math.abs(sum - row.generation) > 0.02) {
         errors.push(`Fuels sum to ${sum.toFixed(3)}, not ${row.generation} TWh: ${row.area} ${row.month}`);
       }
+      // Demand must be generation plus net imports wherever Ember lists both.
+      const demand = byKey.get(`${row.area}|${DEMAND}|${row.month}`)?.generation ?? null;
+      const supply = row.generation + (byKey.get(`${row.area}|${TRADE}|${row.month}`)?.generation ?? 0);
+      if (demand === null || Math.abs(demand - supply) > 0.02) {
+        errors.push(`Demand is ${demand}, not ${supply.toFixed(3)} TWh: ${row.area} ${row.month}`);
+      }
     } else if (!byKey.has(`${row.area}|${TOTAL}|${row.month}`)) {
       errors.push(`No total generation for ${row.area} ${row.month}`);
     }
 
     // Our year-on-year arithmetic must reproduce Ember's own published figure.
     const before = byKey.get(`${row.area}|${row.source}|${priorYear(row.month)}`)?.generation;
-    if (row.generationYoy !== null && before > 0.5) {
+    if (row.source !== TRADE && row.generationYoy !== null && before > 0.5) {
       compared += 1;
       if (Math.abs((row.generation / before - 1) * 100 - row.generationYoy) > 0.5) disagreements += 1;
     }
@@ -190,6 +198,10 @@ export const findIncomplete = (rows) => {
 //   null = no data, or incomplete data, for that area and month
 //   0    = the month was reported and Ember attributes nothing to the fuel
 // A fuel with no generation in any month is left out of the area altogether.
+// Demand is also null in months without trade data, for an area that has trade
+// data in other months: there it would be generation alone, and comparing the
+// two would show a change that never happened. `trade` is false where Ember
+// lists no trade in any month, so that demand always equals generation.
 export const packRows = (rows) => {
   const months = monthRange(
     START_MONTH,
@@ -225,7 +237,10 @@ export const packRows = (rows) => {
                 months.map((_, i) => (area.reported.has(i) ? area.cells.get(`${source}|${i}`)?.[field] ?? 0 : null)),
               ])
           );
-        return { name: area.name, region: area.region, generation: pack("generation"), emissions: pack("emissions") };
+        const value = (source, i) => area.cells.get(`${source}|${i}`)?.generation ?? null;
+        const trade = months.some((_, i) => value(TRADE, i) !== null);
+        const demand = months.map((_, i) => (area.reported.has(i) && (!trade || value(TRADE, i) !== null) ? value(DEMAND, i) : null));
+        return { name: area.name, region: area.region, trade, demand, generation: pack("generation"), emissions: pack("emissions") };
       }),
   };
 };

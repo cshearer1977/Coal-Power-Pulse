@@ -196,7 +196,7 @@ export const beforeAndAfter = (area, source, from) => {
 };
 
 // The same calendar months in every year on record, oldest first, for one area:
-// generation by source, and coal's share of the total.
+// generation by source and in total, and demand (null where it is missing).
 export const acrossYears = (area, from, to) => {
   const rows = [];
   for (let shift = Math.floor(from / 12) * 12; shift >= 0; shift -= 12) {
@@ -206,7 +206,7 @@ export const acrossYears = (area, from, to) => {
     const fuels = {};
     for (const fuel of SHIFT_FUELS.slice(0, -1)) fuels[fuel] = measureOver(area, fuel, "generation", start, end);
     fuels.Other = total - Object.values(fuels).reduce((sum, value) => sum + value, 0);
-    rows.push({ from: start, to: end, total, fuels, coalShare: (fuels.Coal / total) * 100 });
+    rows.push({ from: start, to: end, total, fuels, demand: sumRange(area.demand ?? [], start, end) });
   }
   return rows;
 };
@@ -228,4 +228,43 @@ export const growthByArea = (data, names, sources, from) => {
     return { source, world: total, rows };
   });
   return { from, to, panels };
+};
+
+/* ---------- growth in demand ---------- */
+
+// Demand and one source over from..to, against the same months `gap` months
+// earlier. null when any month is missing.
+export const demandShift = (area, source, from, to, gap = 12) => {
+  const over = (start, end) => sumRange(area.demand ?? [], start, end);
+  const demand = compare(over(from, to), over(from - gap, to - gap), "generation");
+  const supply = compare(
+    measureOver(area, source, "generation", from, to),
+    measureOver(area, source, "generation", from - gap, to - gap),
+    "generation"
+  );
+  return demand.change === null || supply.change === null ? null : { area, from, to, demand, supply };
+};
+
+// How far a source's growth covered the growth in demand.
+export const MET = { all: "all", half: "half", less: "less", none: "none" };
+export const howFarMet = ({ demand, supply }) => {
+  if (demand.change < MIN_BASE) return MET.none; // demand did not grow
+  // Allow for rounding in the source, or an all-hydro grid could fall just short.
+  if (supply.change >= demand.change - 0.01) return MET.all;
+  return supply.change >= demand.change / 2 ? MET.half : MET.less;
+};
+
+// Every country over up to 12 months from a start month. With whole set, all 12
+// months are required; otherwise each country runs to its own latest month.
+export const compareDemand = (data, source, from, { gap = 12, whole = false } = {}) => {
+  const shift = (area) => {
+    const to = whole ? from + 11 : Math.min(lastReported(area), from + 11);
+    return to - from + 1 < MIN_SHIFT_MONTHS ? null : demandShift(area, source, from, to, gap);
+  };
+  const results = countriesOf(data).map((area) => [area, shift(area)]);
+  return {
+    rows: results.flatMap(([, row]) => row ?? []),
+    excluded: results.filter(([, row]) => !row).map(([area]) => area),
+    world: shift(data.byName.get("World")),
+  };
 };

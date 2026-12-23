@@ -22,7 +22,7 @@
     <main id="main" hidden>
       <section id="explore" class="topic" aria-labelledby="explore-heading">
         <p id="explore-heading" class="topic-heading" role="heading" aria-level="2">Explore by country and fuel</p>
-        <p>Choose a country or region, a fuel and a measure. The figures follow your choice and compare the same months in each year. The exception is world growth by country, which has its own menu for the calendar year.</p>
+        <p>Choose a country or region, a fuel and a measure. The figures follow your choice and compare the same months in each year. The exceptions are the figures on demand by country and world growth by country, which have their own menus.</p>
 
         <form id="controls" class="controls" aria-label="Choose what to show">
           <label>Country or region <select id="area"></select></label>
@@ -81,10 +81,34 @@
           <div class="downloads no-export" data-figure="monthly"></div>
         </figure>
 
+        <figure id="growth">
+          <h2 id="growth-title"></h2>
+          <p id="growth-subtitle" class="subtitle"></p>
+          <div class="controls inline no-export"><label>Months <select id="window"></select></label></div>
+          <div id="growth-legend" class="legend"></div>
+          <div id="growth-chart" class="chart"></div>
+          <figcaption><p id="growth-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="growth"></div>
+        </figure>
+
+        <figure id="demand">
+          <h2 id="demand-title"></h2>
+          <p id="demand-subtitle" class="subtitle"></p>
+          <div class="controls inline no-export">
+            <label>Period <select id="demand-period"></select></label>
+            <label>Compare demand with <select id="demand-source"></select></label>
+          </div>
+          <div id="demand-legend" class="legend"></div>
+          <div id="demand-chart" class="chart"></div>
+          <figcaption><p id="demand-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="demand"></div>
+          <details class="no-export"><summary>Notes on this figure</summary><ul id="demand-details" class="notes"></ul></details>
+        </figure>
+
         <figure id="yearly">
           <h2 id="yearly-title"></h2>
           <p id="yearly-subtitle" class="subtitle"></p>
-          <div class="controls inline no-export"><label>Year <select id="year"></select></label></div>
+          <div class="controls inline no-export"><label>Period <select id="year"></select></label></div>
           <div id="yearly-chart" class="chart"></div>
           <figcaption><p id="yearly-note"></p></figcaption>
           <div class="downloads no-export" data-figure="yearly"></div>
@@ -121,32 +145,19 @@
           <details class="no-export"><summary>Notes on this figure</summary><ul id="shift-details" class="notes"></ul></details>
         </figure>
 
-        <figure>
+        <figure id="context">
           <h2 id="context-title"></h2>
           <p id="context-subtitle" class="subtitle"></p>
+          <div class="controls inline no-export">
+            <label>Country or region <select id="context-area"></select></label>
+            <label>Fuel <select id="context-fuel"></select></label>
+          </div>
           <p id="context-change-label" class="panel-title"></p>
           <div id="context-change" class="chart"></div>
           <p id="context-share-label" class="panel-title spaced"></p>
           <div id="context-share" class="chart"></div>
           <figcaption><p id="context-note"></p></figcaption>
           <div class="downloads no-export" data-figure="context"></div>
-        </figure>
-
-        <figure>
-          <h2 id="growth-title"></h2>
-          <p id="growth-subtitle" class="subtitle"></p>
-          <div id="growth-legend" class="legend"></div>
-          <div id="growth-chart" class="chart"></div>
-          <figcaption><p id="growth-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="growth"></div>
-        </figure>
-
-        <figure id="who">
-          <h2 id="who-title"></h2>
-          <p id="who-subtitle" class="subtitle"></p>
-          <div id="who-chart" class="chart"></div>
-          <figcaption><p id="who-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="who"></div>
         </figure>
 
         <figure>
@@ -174,6 +185,7 @@
         <h2>How to read the data</h2>
         <ul>
           <li><strong>Comparisons are like for like.</strong> Every change sets the same calendar months of two years against each other. Where a month is missing, the comparison is left blank.</li>
+          <li><strong>Demand is generation plus net imports.</strong> It includes power lost in the grid. Where Ember lists no trade for a country, demand equals generation.</li>
           <li><strong>World and regional totals include estimates.</strong> Ember estimates countries that have not yet reported, so the latest months are the least certain and are often revised.</li>
           <li><strong>Emissions are lifecycle emissions in CO₂ equivalent.</strong> They include upstream methane, supply chains and manufacturing, so wind, solar, hydro and nuclear are above zero. They are not comparable with stack CO₂ inventories.</li>
           <li><strong>Monthly data can be narrower than annual data.</strong> Captive industrial power, small-scale solar and bioenergy are often under-reported by month. India's monthly coal data covers grid power only.</li>

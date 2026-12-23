@@ -24,16 +24,24 @@ The CSV replaced the Ember API as the source in December 2026. The two held the 
 3. **Countries are compared over one common period.** The default is January through the most recent month for which reporting countries made up at least 80% of world generation. Countries without every month are named below the table and left out of the ranking.
 4. **World is Ember's own figure**, not a sum of the countries shown. The 88 countries account for about 95% of world coal generation.
 5. **Rankings use absolute change.** Percentages are not averaged across countries, and are blank when the base is below 0.05 TWh (or Mt).
-6. **2019 is a baseline.** It is used for 2020 changes and is displayed only in the coal share figure.
+6. **2019 is a baseline.** It is used for 2020 changes and is displayed only in the coal in context figure.
+
+## Growth in electricity demand
+
+- **Demand** is Ember's figure: total generation plus net imports. It includes grid losses. The refresh checks that identity in every area and month.
+- **Trade data**: Ember lists no trade for some countries, including Japan, Australia, Brazil and Mexico, so their demand equals generation. The figure's notes name them. Four countries (Armenia, Kyrgyzstan, Singapore and Tajikistan) have trade data in only some months. Their demand is treated as missing in the other months, because comparing the two would show a change that never happened.
+- **"Met"** compares TWh added by a source with TWh added by demand over the same months. It does not show which plants served which demand, or whether supply matched demand hour by hour.
+- **What supplied it**: the change in each source and in net imports adds up to the change in demand. A source's share can pass 100% when others fall, and is not shown when demand rose by less than 0.05 TWh. Shares above 300% are labeled ">300%", because demand hardly grew.
+- **Where demand growth is met**: countries are grouped by whether wind and solar, or all clean power, grew by at least as much as demand, at least half as much, or less. The chart shows the 20 largest electricity users. The headline and group counts cover every country with data.
+- **Periods**: past years are full calendar years. The current year, the period since March 2026 and the comparison with 2019 run to each country's latest month, with at least three months required. The 2019 comparison sets this year's months against the same months of 2019, which smooths out single-year swings.
 
 ## Coal and gas since the Hormuz closure
 
 - **Period**: from March 2026, or the chosen month, to each country's latest month, against the same months a year earlier. A period never runs past 12 months. Countries with fewer than three comparable months are left out and named.
 - **Different end months**: late-reporting countries are kept rather than cut to a common period, because they include major LNG importers. Compare countries with that in mind.
 - **Where gas fell**: the 20 largest falls in gas in TWh, among countries that generated at least 10 TWh in the same months a year earlier. Bars are percentages of total generation a year earlier. The fuels add up to the change in total generation.
-- **Coal in context**: Ember's own world figures. The change is in TWh against the same months a year earlier. Coal's share is shown for the same months of every year since 2019, on bars that start at zero. "Added more than eight times as much power" compares TWh added, not growth rates.
-- **What supplied the growth**: the change in world generation by source, for the same months of each year. A source's share of growth is its change divided by the change in total generation. It can pass 100% when other sources fall, and is not shown when total generation falls. It describes what was added, not which source served which demand.
-- **Which countries the growth came from**: shown since the start month here, and by calendar year in the explorer, where the current year runs to the latest month every area shown has reported. Every row covers the same months, ending with the slowest of the areas shown. "Everyone else" is Ember's world figure less the areas named, so rises and falls within it cancel out. One country's rise can equal most of the world's net rise while other countries also rose and fell.
+- **Coal in context**: opens on world coal, using Ember's own world figures, and can show any country and any of five sources. The change is in TWh against the same months a year earlier. The share is shown for the same months of every year since 2019, on bars that start at zero. "Added more than eight times as much power" compares TWh added, not growth rates.
+- **Which countries the growth came from**: shown in the explorer by calendar year, or since March 2026. The current year runs to the latest month every area shown has reported. Every row covers the same months, ending with the slowest of the areas shown. "Everyone else" is Ember's world figure less the areas named, so rises and falls within it cancel out. One country's rise can equal most of the world's net rise while other countries also rose and fell.
 - **Headline of the gas figure**: both the count and the conclusion cover every country where gas fell by at least 0.05 TWh, not only those on the chart.
 - **What rose most**: each country is grouped by the source with the largest rise in TWh. Where total generation fell by at least half as much as gas, it is grouped under lower total generation instead. The source that rose most did not necessarily replace gas: where demand is growing quickly, most of the rise is new generation.
 - **Shares**: countries where gas supplied at least 5% of generation a year earlier. A shift counts when gas lost at least 1 percentage point and the other source gained at least 1.
@@ -55,4 +63,5 @@ The refresh stops, and the site keeps its last good data, if:
 - there are duplicate rows, negative generation or future dates;
 - fewer than 80 areas are present, or World is missing;
 - the nine fuels do not sum to total generation within 0.02 TWh in any area and month;
+- demand is not generation plus net imports, within 0.02 TWh, in any area and month;
 - more than 0.1% of year-on-year changes differ from Ember's own published changes by over 0.5 points.
