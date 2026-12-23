@@ -22,7 +22,7 @@
     <main id="main" hidden>
       <section id="explore" class="topic" aria-labelledby="explore-heading">
         <p id="explore-heading" class="topic-heading" role="heading" aria-level="2">Explore by country and fuel</p>
-        <p>Choose a country or region, a fuel and a measure. The figures follow your choice and compare the same months in each year. The last one shows where world growth came from in any calendar year.</p>
+        <p>Choose a country or region, a fuel and a measure. The figures follow your choice and compare the same months in each year. The exception is world growth by country, which has its own menu for the calendar year.</p>
 
         <form id="controls" class="controls" aria-label="Choose what to show">
           <label>Country or region <select id="area"></select></label>
@@ -81,6 +81,15 @@
           <div class="downloads no-export" data-figure="monthly"></div>
         </figure>
 
+        <figure id="yearly">
+          <h2 id="yearly-title"></h2>
+          <p id="yearly-subtitle" class="subtitle"></p>
+          <div class="controls inline no-export"><label>Year <select id="year"></select></label></div>
+          <div id="yearly-chart" class="chart"></div>
+          <figcaption><p id="yearly-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="yearly"></div>
+        </figure>
+
         <figure>
           <h2 id="areas-title"></h2>
           <p id="areas-subtitle" class="subtitle"></p>
@@ -93,23 +102,24 @@
           <figcaption><p id="areas-note"></p></figcaption>
           <div class="downloads no-export" data-figure="areas"></div>
         </figure>
-
-        <figure id="yearly">
-          <h2 id="yearly-title"></h2>
-          <p id="yearly-subtitle" class="subtitle"></p>
-          <div class="controls inline no-export"><label>Year <select id="year"></select></label></div>
-          <div id="yearly-chart" class="chart"></div>
-          <figcaption><p id="yearly-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="yearly"></div>
-        </figure>
       </section>
 
       <section id="hormuz" class="topic" aria-labelledby="hormuz-heading">
         <p id="hormuz-heading" class="topic-heading" role="heading" aria-level="2">Coal and gas since the Hormuz closure</p>
-        <p>Shipping through the Strait of Hormuz <a href="https://oxfordenergy.org/wpcms/wp-content/uploads/2026/03/Comment-The-Iran-War-and-Disruption-to-LNG-.pdf">largely stopped at the start of March 2026</a>, disrupting most liquefied natural gas exports from Qatar. These figures show how coal power has changed worldwide from then on, where gas generation has fallen, and what rose in the same countries. They show what changed, not why.</p>
+        <p>Shipping through the Strait of Hormuz <a href="https://oxfordenergy.org/wpcms/wp-content/uploads/2026/03/Comment-The-Iran-War-and-Disruption-to-LNG-.pdf">largely stopped at the start of March 2026</a>, disrupting most liquefied natural gas exports from Qatar. These figures show where gas generation has fallen from then on, what rose in the same countries, and how coal power has changed worldwide. They show what changed, not why.</p>
         <div class="controls inline">
           <label>Compare from <select id="from"></select></label>
         </div>
+
+        <figure>
+          <h2 id="shift-title"></h2>
+          <p id="shift-subtitle" class="subtitle"></p>
+          <div id="shift-legend" class="legend"></div>
+          <div id="shift-chart" class="chart"></div>
+          <figcaption><p id="shift-note"></p></figcaption>
+          <div class="downloads no-export" data-figure="shift"></div>
+          <details class="no-export"><summary>Notes on this figure</summary><ul id="shift-details" class="notes"></ul></details>
+        </figure>
 
         <figure>
           <h2 id="context-title"></h2>
@@ -137,16 +147,6 @@
           <div id="who-chart" class="chart"></div>
           <figcaption><p id="who-note"></p></figcaption>
           <div class="downloads no-export" data-figure="who"></div>
-        </figure>
-
-        <figure>
-          <h2 id="shift-title"></h2>
-          <p id="shift-subtitle" class="subtitle"></p>
-          <div id="shift-legend" class="legend"></div>
-          <div id="shift-chart" class="chart"></div>
-          <figcaption><p id="shift-note"></p></figcaption>
-          <div class="downloads no-export" data-figure="shift"></div>
-          <details class="no-export"><summary>Notes on this figure</summary><ul id="shift-details" class="notes"></ul></details>
         </figure>
 
         <figure>
