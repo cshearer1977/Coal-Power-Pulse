@@ -632,8 +632,11 @@ const renderContext = () => {
   const rival = fuel === "Wind and solar" ? "Coal" : "Wind and solar";
   const other = change(rival);
   const ratio = Math.floor(other / moved);
+  const { pct: coalPct } = M.compare(now.fuels.Coal, before.fuels.Coal, "generation");
+  const coalMoved = coalPct !== null && Math.abs(coalPct) < 0.05 ? "was unchanged"
+    : `${change("Coal") > 0 ? "rose" : "fell"} ${coalPct === null ? `${number(change("Coal"), digitsFor(change("Coal")))} TWh` : `${number(coalPct, 1)}%`}`;
   const contrast = Math.abs(other) < M.MIN_BASE ? ""
-    : rival === "Coal" ? `, while coal power ${other > 0 ? "rose" : "fell"} ${number(other, digitsFor(other))} TWh`
+    : rival === "Coal" ? `, while coal power ${coalMoved}`
     : other < 0 ? `, while wind and solar fell ${number(other, digitsFor(other))} TWh`
     : moved > 0 && !flat && ratio >= 2 ? `, while wind and solar added more than ${TIMES[Math.min(ratio, 10)]} as much power`
     : moved > 0 && !flat && ratio < 1 ? ", more than wind and solar"
@@ -1594,7 +1597,7 @@ const start = async () => {
   const newest = data.months.length - 1;
   const worldLast = M.lastReported(data.byName.get("World"));
   const updated = new Date(`${data.updated}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  setText("data-status", `World data through ${monthYear(worldLast)}; some countries through ${monthYear(newest)}. Data last updated ${updated}.`);
+  setText("data-status", `World data through ${monthYear(worldLast)}; some countries through ${monthYear(newest)}. Checked daily for new data; last changed ${updated}.`);
 
   document.querySelectorAll("figcaption").forEach((caption) => caption.insertAdjacentHTML("beforeend", '<img src="./assets/gem-logo.svg" alt="Global Energy Monitor" height="40" />'));
 
